@@ -171,4 +171,23 @@ public class GatewayTests : IClassFixture<GatewayFactory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Empty(_factory.Backends.Requests);
     }
+
+    [Fact]
+    public async Task Rate_limit_applies_to_api_calls_but_not_to_health_checks()
+    {
+        using var limited = _factory.WithWebHostBuilder(b => b.UseSetting("Gateway:RequestsPerMinutePerIp", "2"));
+        using var client = limited.CreateClient();
+
+        for (var i = 0; i < 5; i++)
+        {
+            var health = await client.GetAsync(new Uri("/health/live", UriKind.Relative));
+            Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+        }
+
+        await client.GetAsync(new Uri("/expense/api/v1/expenses", UriKind.Relative));
+        await client.GetAsync(new Uri("/expense/api/v1/expenses", UriKind.Relative));
+        var third = await client.GetAsync(new Uri("/expense/api/v1/expenses", UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, third.StatusCode);
+    }
 }
