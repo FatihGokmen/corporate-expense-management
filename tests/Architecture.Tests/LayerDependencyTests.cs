@@ -15,6 +15,7 @@ public class LayerDependencyTests
 
     private static readonly Assembly[] ApplicationAssemblies =
     [
+        typeof(Expense.Application.DependencyInjection).Assembly,
         typeof(BuildingBlocks.Application.Roles).Assembly,
         typeof(Identity.Application.Abstractions.IUserRepository).Assembly,
     ];
