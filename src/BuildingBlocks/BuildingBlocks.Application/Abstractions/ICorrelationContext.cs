@@ -11,9 +11,15 @@ public interface ICorrelationContext
     void SetCorrelationId(string correlationId);
 }
 
+/// <summary>
+/// Stores the id in the async flow rather than in the instance. HttpClientFactory builds message
+/// handlers in their own DI scope, so a per-scope value would not reach outgoing calls.
+/// </summary>
 public sealed class CorrelationContext : ICorrelationContext
 {
-    public string? CorrelationId { get; private set; }
+    private static readonly AsyncLocal<string?> Current = new();
 
-    public void SetCorrelationId(string correlationId) => CorrelationId = correlationId;
+    public string? CorrelationId => Current.Value;
+
+    public void SetCorrelationId(string correlationId) => Current.Value = correlationId;
 }
