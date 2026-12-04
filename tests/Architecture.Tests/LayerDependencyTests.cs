@@ -9,9 +9,13 @@ public class LayerDependencyTests
     private static readonly Assembly[] DomainAssemblies =
     [
         typeof(BuildingBlocks.Domain.Entity).Assembly,
+        typeof(Notification.Domain.Recipient).Assembly,
     ];
 
-    private static readonly Assembly[] ApplicationAssemblies = [];
+    private static readonly Assembly[] ApplicationAssemblies =
+    [
+        typeof(Notification.Application.DependencyInjection).Assembly,
+    ];
 
     private static readonly string[] Services = ["Identity", "Expense", "Notification"];
 
