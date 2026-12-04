@@ -75,6 +75,23 @@ public class ExpenseLifecycleTests
     }
 
     [Fact]
+    public void Requester_name_is_required()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            Expense.Create(Requester, " ", ExpenseCategory.Other, new Money(10m, Currency.TRY), ValidDescription));
+    }
+
+    [Fact]
+    public void Submit_preconditions_can_be_checked_before_the_rate_is_known()
+    {
+        var expense = NewDraft();
+
+        var ex = Assert.Throws<DomainException>(() => expense.EnsureCanSubmit(Guid.NewGuid()));
+
+        Assert.Equal(ExpenseErrors.NotOwner, ex.Code);
+    }
+
+    [Fact]
     public void Submit_twice_is_invalid_transition()
     {
         var expense = NewDraft();
