@@ -30,7 +30,7 @@ public class WebInfrastructureTests : IAsyncLifetime
         _app.UsePlatformMiddleware();
 
         _app.MapGet("/domain-error", () => { throw new DomainException("expense.self_approval", "Not allowed."); });
-        _app.MapGet("/not-found", () => { throw new NotFoundException("Expense", 42); });
+        _app.MapGet("/not-found", () => { throw new NotFoundException("Expense", Guid.NewGuid()); });
         _app.MapGet("/forbidden", () => { throw new ForbiddenException("No."); });
         _app.MapGet("/conflict", () => { throw new ConcurrencyConflictException(); });
         _app.MapGet("/boom", () => { throw new InvalidOperationException("secret connection string"); });
