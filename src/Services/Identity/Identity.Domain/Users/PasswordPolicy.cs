@@ -6,8 +6,9 @@ public static class PasswordPolicy
 {
     public const int MinLength = 8;
 
-    public const string Description =
-        "Password must be at least 8 characters and contain an upper case letter, a lower case letter and a digit.";
+    public static readonly string Description = string.Create(
+        System.Globalization.CultureInfo.InvariantCulture,
+        $"Password must be at least {MinLength} characters and contain an upper case letter, a lower case letter and a digit.");
 
     public static bool IsSatisfiedBy(string? password) =>
         !string.IsNullOrEmpty(password)
