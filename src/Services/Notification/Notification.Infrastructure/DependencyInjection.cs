@@ -34,18 +34,24 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException($"Missing '{ServiceAuthOptions.SectionName}' configuration.");
         var expense = configuration.GetSection(ExpenseServiceOptions.SectionName).Get<ExpenseServiceOptions>()
             ?? throw new InvalidOperationException($"Missing '{ExpenseServiceOptions.SectionName}' configuration.");
+        var tokenEndpoint = auth.TokenEndpoint ?? throw Missing(ServiceAuthOptions.SectionName, nameof(auth.TokenEndpoint));
+        var baseUrl = expense.BaseUrl ?? throw Missing(ExpenseServiceOptions.SectionName, nameof(expense.BaseUrl));
+        if (string.IsNullOrWhiteSpace(auth.ClientSecret))
+        {
+            throw Missing(ServiceAuthOptions.SectionName, nameof(auth.ClientSecret));
+        }
 
         services.AddDistributedMemoryCache();
         services.AddClientCredentialsTokenManagement()
             .AddClient(TokenClientName, client =>
             {
-                client.TokenEndpoint = auth.TokenEndpoint;
+                client.TokenEndpoint = tokenEndpoint;
                 client.ClientId = ClientId.Parse(auth.ClientId);
                 client.ClientSecret = ClientSecret.Parse(auth.ClientSecret);
                 client.Scope = Scope.Parse(auth.Scope);
             });
 
-        var builder = services.AddHttpClient<IExpenseClient, ExpenseClient>(client => client.BaseAddress = expense.BaseUrl)
+        var builder = services.AddHttpClient<IExpenseClient, ExpenseClient>(client => client.BaseAddress = baseUrl)
             .AddClientCredentialsTokenHandler(ClientCredentialsClientName.Parse(TokenClientName));
         builder.AddStandardResilienceHandler(options =>
         {
@@ -53,4 +59,7 @@ public static class DependencyInjection
         });
         return builder;
     }
+
+    private static InvalidOperationException Missing(string section, string key) =>
+        new($"'{section}:{key}' must be configured.");
 }
