@@ -73,11 +73,16 @@ services:
       Auth__ValidIssuer: http://identity
       Auth__RequireHttpsMetadata: "false"
       Database__MigrateOnStartup: "true"
+      RabbitMq__HostName: rabbitmq
+      RabbitMq__UserName: expense-service
+      RabbitMq__Password: ${RABBITMQ_EXPENSE_PASSWORD:-expense_dev_password}
       Seq__ServerUrl: http://seq
     ports:
       - "${EXPENSE_PORT:-5002}:8080"
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     restart: unless-stopped
 
