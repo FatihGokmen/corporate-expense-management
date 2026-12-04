@@ -117,7 +117,33 @@ dotnet build ExpenseManagement.slnx
 dotnet test ExpenseManagement.slnx      # entegrasyon testleri için Docker açık olmalı
 ```
 
-Servisleri IDE'den çalıştırırken altyapı için yalnız `docker compose up -d postgres rabbitmq seq` yeterli; `appsettings.Development.json` dosyaları localhost portlarına göre ayarlı.
+### Servisleri IDE'den çalıştırma
+
+Altyapıyı compose ile, servisleri IDE'den (ya da `dotnet run`) çalıştırmak için:
+
+```bash
+docker compose up -d postgres rabbitmq seq
+```
+
+Ardından servisleri aşağıdaki sırayla başlatın. Her projede `Development` ortamıyla açılan bir `http` profili var. `appsettings.Development.json` dosyaları compose'daki varsayılan port ve şifrelere göre ayarlı; user-secrets gerekmez.
+
+| Proje | Adres |
+|---|---|
+| `src/Services/Identity/Identity.Api` | http://localhost:5001 |
+| `src/Services/Expense/Expense.Api` | http://localhost:5002 |
+| `src/Services/Notification/Notification.Api` | http://localhost:5003 |
+| `src/Gateway/Gateway` | http://localhost:8080 |
+
+```bash
+dotnet run --project src/Services/Identity/Identity.Api
+```
+
+Development ortamında migration'lar açılışta uygulanır, Identity demo verisini yükler.
+
+Notlar:
+- Gateway 8080'i kullandığı için compose'daki `gateway` konteyneri aynı anda çalışmamalı.
+- `.env` ile altyapı portlarını değiştirdiyseniz servislere de ortam değişkeniyle verin, örneğin `RabbitMq__Port=5673`, `Seq__ServerUrl=http://localhost:5342`.
+- Identity, login isteğinde kendi token ucunu `IdentityServer:InternalBaseAddress` üzerinden çağırır. Bu adres Development'ta `http://localhost:5001`, konteynerde `http://localhost:8080`'dir.
 
 ## Lisans
 
