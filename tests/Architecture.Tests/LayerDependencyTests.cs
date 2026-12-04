@@ -9,6 +9,7 @@ public class LayerDependencyTests
     private static readonly Assembly[] DomainAssemblies =
     [
         typeof(BuildingBlocks.Domain.Entity).Assembly,
+        typeof(Expense.Domain.Expenses.Money).Assembly,
     ];
 
     private static readonly Assembly[] ApplicationAssemblies = [];
