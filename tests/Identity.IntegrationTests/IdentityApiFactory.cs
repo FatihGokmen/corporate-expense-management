@@ -23,7 +23,8 @@ public sealed class PostgresContainer : IAsyncLifetime
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();
 }
 
-public class IdentityApiFactory(PostgresContainer postgres, int authPermitLimit = 1000) : WebApplicationFactory<Program>
+public class IdentityApiFactory(PostgresContainer postgres, int authPermitLimit = 1000, string? trustedProxy = null)
+    : WebApplicationFactory<Program>
 {
     public const string NotificationSecret = "test_notification_secret_value";
 
@@ -42,6 +43,12 @@ public class IdentityApiFactory(PostgresContainer postgres, int authPermitLimit 
         builder.UseSetting("IdentityServer:NotificationClientSecret", NotificationSecret);
         builder.UseSetting("RateLimiting:Auth:PermitLimit", authPermitLimit.ToString(System.Globalization.CultureInfo.InvariantCulture));
         builder.UseSetting("Database:MigrateOnStartup", "true");
+        builder.UseSetting("Database:Seed", "true");
+        if (trustedProxy is not null)
+        {
+            builder.UseSetting("ForwardedHeaders:KnownProxies:0", trustedProxy);
+        }
+
         builder.UseSetting("Seq:ServerUrl", "");
 
         builder.ConfigureTestServices(services =>
@@ -51,6 +58,9 @@ public class IdentityApiFactory(PostgresContainer postgres, int authPermitLimit 
             services.AddTransient<IStartupFilter, ExternalClientAddressFilter>();
         });
     }
+
+    /// <summary>Test-only header: the connection address the request should appear to come from.</summary>
+    public const string RemoteAddressHeader = "X-Test-Remote-Ip";
 
     public HttpClient CreateExternalClient() => CreateDefaultClient(new ExternalClientMarker());
 
@@ -78,7 +88,8 @@ public class IdentityApiFactory(PostgresContainer postgres, int authPermitLimit 
             {
                 if (context.Request.Headers.ContainsKey("X-Test-External"))
                 {
-                    context.Connection.RemoteIpAddress = ClientAddress;
+                    context.Connection.RemoteIpAddress =
+                        IPAddress.TryParse(context.Request.Headers[RemoteAddressHeader], out var address) ? address : ClientAddress;
                 }
 
                 return nextMiddleware();

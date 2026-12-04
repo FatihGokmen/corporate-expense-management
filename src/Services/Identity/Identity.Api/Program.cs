@@ -61,9 +61,12 @@ builder.Services
     .AddResourceOwnerValidator<TenantPasswordValidator>()
     .AddProfileService<ProfileService>();
 
+builder.Services.AddTransient<InternalCallMarkerHandler>();
 builder.Services.AddHttpClient<TokenEndpointClient>()
-    .AddHttpMessageHandler<CorrelationIdDelegatingHandler>();
+    .AddHttpMessageHandler<CorrelationIdDelegatingHandler>()
+    .AddHttpMessageHandler<InternalCallMarkerHandler>();
 builder.Services.AddHostedService<ExpiredGrantCleanupService>();
+builder.Services.AddTrustedForwardedHeaders(builder.Configuration);
 builder.Services.AddAuthRateLimiting(builder.Configuration);
 
 builder.Services.AddControllers();
@@ -77,6 +80,7 @@ var app = builder.Build();
 
 await app.InitializeDatabaseAsync();
 
+app.UseForwardedHeaders();
 app.UsePlatformMiddleware();
 app.UseRateLimiter();
 app.UseIdentityServer();
