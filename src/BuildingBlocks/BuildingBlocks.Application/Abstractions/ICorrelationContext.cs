@@ -10,10 +10,3 @@ public interface ICorrelationContext
 
     void SetCorrelationId(string correlationId);
 }
-
-public sealed class CorrelationContext : ICorrelationContext
-{
-    public string? CorrelationId { get; private set; }
-
-    public void SetCorrelationId(string correlationId) => CorrelationId = correlationId;
-}

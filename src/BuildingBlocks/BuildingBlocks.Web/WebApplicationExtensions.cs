@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Serilog;
 using Serilog.Extensions.Hosting;
 
@@ -23,7 +24,7 @@ public static class WebApplicationExtensions
     {
         services.AddHttpContextAccessor();
         services.AddSingleton(TimeProvider.System);
-        services.AddScoped<ICorrelationContext, CorrelationContext>();
+        services.TryAddSingleton<ICorrelationContext, CorrelationContext>();
         services.AddScoped<RequestTenantContext>();
         services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<RequestTenantContext>());
         services.AddScoped<ITenantContextSetter>(sp => sp.GetRequiredService<RequestTenantContext>());
@@ -34,7 +35,7 @@ public static class WebApplicationExtensions
 
     public static IServiceCollection AddPlatformErrorHandling(this IServiceCollection services)
     {
-        services.AddScoped<ICorrelationContext, CorrelationContext>();
+        services.TryAddSingleton<ICorrelationContext, CorrelationContext>();
         services.AddExceptionHandler<GlobalExceptionHandler>();
         services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
         {
