@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\BuildingBlocks.Infrastructure\BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Expense.IntegrationEvents\Expense.IntegrationEvents.csproj" />
     <ProjectReference Include="..\Expense.Application\Expense.Application.csproj" />
   </ItemGroup>
 

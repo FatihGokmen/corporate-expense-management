@@ -80,7 +80,7 @@ public sealed class UserService(
         var caller = await EnsureCallerIsAdminAsync(cancellationToken);
         var user = await LoadAsync(id, cancellationToken);
 
-        var losesAdmin = user.HasRole(IdentityRoles.Admin) && !request.Roles.Contains(IdentityRoles.Admin, StringComparer.Ordinal);
+        var losesAdmin = user.HasRole(Roles.Admin) && !request.Roles.Contains(Roles.Admin, StringComparer.Ordinal);
         if (losesAdmin && user.Id == caller.Id)
         {
             throw new DomainException(IdentityErrors.CannotRemoveOwnAdmin, "You cannot remove your own Admin role.");
@@ -130,7 +130,7 @@ public sealed class UserService(
             throw new DomainException(IdentityErrors.CannotDeleteSelf, "You cannot delete your own account.");
         }
 
-        if (user.HasRole(IdentityRoles.Admin))
+        if (user.HasRole(Roles.Admin))
         {
             await EnsureNotLastAdminAsync(cancellationToken);
         }
@@ -148,7 +148,7 @@ public sealed class UserService(
     {
         var callerId = currentUser.UserId ?? throw new ForbiddenException("The request has no signed-in user.");
         var caller = await users.GetByIdAsync(callerId, cancellationToken);
-        return caller is not null && caller.HasRole(IdentityRoles.Admin)
+        return caller is not null && caller.HasRole(Roles.Admin)
             ? caller
             : throw new ForbiddenException("Only administrators can manage users.");
     }

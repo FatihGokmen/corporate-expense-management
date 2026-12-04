@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using BuildingBlocks.Infrastructure.Messaging;
 using BuildingBlocks.Web;
 using BuildingBlocks.Web.Authentication;
 using BuildingBlocks.Web.Logging;
@@ -28,7 +29,8 @@ builder.Services
 
 builder.Services
     .AddPlatformHealthChecks()
-    .AddDbContextCheck<ExpenseDbContext>("expense-db", tags: [WebApplicationExtensions.ReadyTag]);
+    .AddDbContextCheck<ExpenseDbContext>("expense-db", tags: [WebApplicationExtensions.ReadyTag])
+    .AddRabbitMqCheck(WebApplicationExtensions.ReadyTag);
 
 var app = builder.Build();
 

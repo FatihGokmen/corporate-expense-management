@@ -1,3 +1,4 @@
+using BuildingBlocks.Domain;
 using Expense.IntegrationEvents;
 using Microsoft.Extensions.Logging;
 using Notification.Application.Abstractions;
@@ -14,7 +15,7 @@ public sealed class ExpenseCreatedHandler(IExpenseClient expenses, INotification
     protected override Guid ExpenseIdOf(ExpenseCreated integrationEvent) => integrationEvent.ExpenseId;
 
     protected override NotificationMessage Compose(Guid tenantId, ExpenseCreated integrationEvent, ExpenseDetails expense) =>
-        new(tenantId, NotificationKind.ApprovalRequested, Recipient.InRole(NotificationTemplates.HrRole), NotificationTemplates.CreatedSubject(expense),
+        new(tenantId, NotificationKind.ApprovalRequested, Recipient.InRole(Roles.Hr), NotificationTemplates.CreatedSubject(expense),
             NotificationTemplates.CreatedBody(expense), expense.Id);
 }
 

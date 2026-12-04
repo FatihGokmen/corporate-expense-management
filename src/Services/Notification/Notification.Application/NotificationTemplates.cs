@@ -5,8 +5,6 @@ namespace Notification.Application;
 
 internal static class NotificationTemplates
 {
-    public const string HrRole = "HR";
-
     private static readonly CultureInfo Culture = CultureInfo.InvariantCulture;
 
     public static string CreatedSubject(ExpenseDetails e) => $"New expense request waiting for approval: {Amount(e)}";

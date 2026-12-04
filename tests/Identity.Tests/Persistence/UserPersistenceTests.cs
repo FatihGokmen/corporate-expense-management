@@ -1,3 +1,4 @@
+using BuildingBlocks.Domain;
 using BuildingBlocks.Application.Abstractions;
 using Identity.Domain;
 using Identity.Domain.Tenants;
@@ -26,7 +27,7 @@ public class UserPersistenceTests(IdentityDatabaseFixture database) : IClassFixt
         await using var scope = database.CreateScope();
         scope.ServiceProvider.GetRequiredService<ITenantContextSetter>().SetTenant(tenantId);
         var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-        var user = User.Create(email, "Test User", "hash", [IdentityRoles.Personnel]);
+        var user = User.Create(email, "Test User", "hash", [Roles.Personnel]);
         db.Users.Add(user);
         await db.SaveChangesAsync();
         return user;
@@ -77,7 +78,7 @@ public class UserPersistenceTests(IdentityDatabaseFixture database) : IClassFixt
             .IgnoreQueryFilters([IdentityDbContext.SoftDeleteFilter])
             .SingleAsync(u => u.Id == original.Id);
         Assert.True(deleted.IsDeleted);
-        Assert.Equal([IdentityRoles.Personnel], deleted.RoleNames);
+        Assert.Equal([Roles.Personnel], deleted.RoleNames);
     }
 
     [Fact]
@@ -90,7 +91,7 @@ public class UserPersistenceTests(IdentityDatabaseFixture database) : IClassFixt
         {
             scope.ServiceProvider.GetRequiredService<ITenantContextSetter>().SetTenant(tenant);
             var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-            var user = User.Create("lead@demo.com", "Team Lead", "hash", [IdentityRoles.Hr, IdentityRoles.Admin]);
+            var user = User.Create("lead@demo.com", "Team Lead", "hash", [Roles.Hr, Roles.Admin]);
             db.Users.Add(user);
             await db.SaveChangesAsync();
             userId = user.Id;
@@ -102,7 +103,7 @@ public class UserPersistenceTests(IdentityDatabaseFixture database) : IClassFixt
         var loaded = await users.GetByIdAsync(userId, CancellationToken.None);
 
         Assert.NotNull(loaded);
-        Assert.Equal([IdentityRoles.Admin, IdentityRoles.Hr], loaded.RoleNames);
+        Assert.Equal([Roles.Admin, Roles.Hr], loaded.RoleNames);
     }
 
     [Fact]

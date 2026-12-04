@@ -1,12 +1,14 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using BuildingBlocks.Application.Messaging;
 using Expense.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Testcontainers.PostgreSql;
 
 namespace Expense.IntegrationTests;
@@ -24,6 +26,8 @@ public sealed class ExpenseApiFactory : WebApplicationFactory<Program>, IAsyncLi
         Converters = { new JsonStringEnumConverter() },
     };
 
+    public RecordingPublisher Publisher { get; } = new();
+
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
 
     public async Task InitializeAsync() => await _postgres.StartAsync();
@@ -40,9 +44,13 @@ public sealed class ExpenseApiFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.UseSetting("ConnectionStrings:ExpenseDb", _postgres.GetConnectionString());
         builder.UseSetting("Database:MigrateOnStartup", "true");
         builder.UseSetting("Auth:Authority", "http://identity.test");
+        builder.UseSetting("Outbox:PollInterval", "00:00:00.200");
 
         builder.ConfigureTestServices(services =>
         {
+            services.RemoveAll<IMessagePublisher>();
+            services.AddSingleton<IMessagePublisher>(Publisher);
+
             services.AddAuthentication(TestAuthHandler.SchemeName)
                 .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
             services.PostConfigure<AuthenticationOptions>(options =>

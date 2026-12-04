@@ -1,3 +1,4 @@
+using BuildingBlocks.Domain;
 using BuildingBlocks.Application.Paging;
 using BuildingBlocks.Infrastructure.Persistence;
 using Identity.Application.Abstractions;
@@ -24,7 +25,7 @@ internal sealed class UserRepository(IdentityDbContext context)
 
     public Task<int> CountActiveAdminsAsync(DateTime nowUtc, CancellationToken cancellationToken) =>
         Set.CountAsync(
-            u => u.Roles.Any(r => r.Role == IdentityRoles.Admin) && (u.LockoutEndUtc == null || u.LockoutEndUtc <= nowUtc),
+            u => u.Roles.Any(r => r.Role == Roles.Admin) && (u.LockoutEndUtc == null || u.LockoutEndUtc <= nowUtc),
             cancellationToken);
 
     public async Task<PagedResult<User>> ListAsync(UserListQuery query, CancellationToken cancellationToken)

@@ -1,3 +1,4 @@
+using BuildingBlocks.Domain;
 using BuildingBlocks.Application.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain;
@@ -23,19 +24,19 @@ public sealed class IdentitySeeder(IdentityDbContext db, ITenantContextSetter te
     [
         new(SeedIds.AcmeTenant, "Acme Teknoloji", "acme",
         [
-            new(SeedIds.AcmeAdmin, "admin@demo.com", "Selin Kaya", [IdentityRoles.Admin]),
-            new(SeedIds.AcmeHr, "hr@demo.com", "Burak Demir", [IdentityRoles.Hr]),
-            new(SeedIds.AcmeAyse, "ayse@demo.com", "Ayşe Yılmaz", [IdentityRoles.Personnel]),
-            new(SeedIds.AcmeMehmet, "mehmet@demo.com", "Mehmet Çelik", [IdentityRoles.Personnel]),
-            new(SeedIds.AcmeManager, "yonetici@demo.com", "Zeynep Aydın", [IdentityRoles.Hr, IdentityRoles.Admin]),
+            new(SeedIds.AcmeAdmin, "admin@demo.com", "Selin Kaya", [Roles.Admin]),
+            new(SeedIds.AcmeHr, "hr@demo.com", "Burak Demir", [Roles.Hr]),
+            new(SeedIds.AcmeAyse, "ayse@demo.com", "Ayşe Yılmaz", [Roles.Personnel]),
+            new(SeedIds.AcmeMehmet, "mehmet@demo.com", "Mehmet Çelik", [Roles.Personnel]),
+            new(SeedIds.AcmeManager, "yonetici@demo.com", "Zeynep Aydın", [Roles.Hr, Roles.Admin]),
         ]),
         new(SeedIds.GlobexTenant, "Globex Lojistik", "globex",
         [
-            new(SeedIds.GlobexAdmin, "admin@demo.com", "Emre Şahin", [IdentityRoles.Admin]),
-            new(SeedIds.GlobexHr, "hr@demo.com", "Elif Koç", [IdentityRoles.Hr]),
-            new(SeedIds.GlobexAyse, "ayse@demo.com", "Ayşe Arslan", [IdentityRoles.Personnel]),
-            new(SeedIds.GlobexMehmet, "mehmet@demo.com", "Mehmet Öztürk", [IdentityRoles.Personnel]),
-            new(SeedIds.GlobexManager, "yonetici@demo.com", "Can Yıldız", [IdentityRoles.Hr, IdentityRoles.Admin]),
+            new(SeedIds.GlobexAdmin, "admin@demo.com", "Emre Şahin", [Roles.Admin]),
+            new(SeedIds.GlobexHr, "hr@demo.com", "Elif Koç", [Roles.Hr]),
+            new(SeedIds.GlobexAyse, "ayse@demo.com", "Ayşe Arslan", [Roles.Personnel]),
+            new(SeedIds.GlobexMehmet, "mehmet@demo.com", "Mehmet Öztürk", [Roles.Personnel]),
+            new(SeedIds.GlobexManager, "yonetici@demo.com", "Can Yıldız", [Roles.Hr, Roles.Admin]),
         ]),
     ];
 

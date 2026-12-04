@@ -1,3 +1,4 @@
+using BuildingBlocks.Domain;
 using BuildingBlocks.Application.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Users;
@@ -27,7 +28,7 @@ public class UserConcurrencyAndSearchTests(IdentityDatabaseFixture database) : I
         await using var scope = database.CreateScope();
         scope.ServiceProvider.GetRequiredService<ITenantContextSetter>().SetTenant(tenantId);
         var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-        var user = User.Create(email, fullName, "hash", [IdentityRoles.Personnel]);
+        var user = User.Create(email, fullName, "hash", [Roles.Personnel]);
         db.Users.Add(user);
         await db.SaveChangesAsync();
         return user;
