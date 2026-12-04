@@ -12,7 +12,10 @@ public class LayerDependencyTests
         typeof(Expense.Domain.Expenses.Money).Assembly,
     ];
 
-    private static readonly Assembly[] ApplicationAssemblies = [];
+    private static readonly Assembly[] ApplicationAssemblies =
+    [
+        typeof(Expense.Application.DependencyInjection).Assembly,
+    ];
 
     private static readonly string[] Services = ["Identity", "Expense", "Notification"];
 
