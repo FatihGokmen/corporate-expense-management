@@ -100,7 +100,7 @@ public sealed class Expense : TenantEntity
         var stage = Stage;
         _history.Add(new ApprovalHistoryEntry(Id, stage, ApprovalDecision.Approved, approver, null, nowUtc));
 
-        if (stage == ApprovalStage.AwaitingHr && ApprovalPolicy.RequiresAdminApproval(AmountInTry!.Value))
+        if (stage == ApprovalStage.AwaitingHr && ApprovalPolicy.RequiresAdminApproval(SubmittedAmountInTry))
         {
             HrApproverId = approver.UserId;
             Stage = ApprovalStage.AwaitingAdmin;
@@ -145,6 +145,10 @@ public sealed class Expense : TenantEntity
 
         MarkDeleted(actorId, nowUtc);
     }
+
+    // Set by Submit, so every pending expense has it; a missing value means the data is corrupt.
+    private decimal SubmittedAmountInTry =>
+        AmountInTry ?? throw new InvalidOperationException($"Expense {Id} is pending without a TRY amount.");
 
     private void EnsureCanDecide(Approver approver)
     {
