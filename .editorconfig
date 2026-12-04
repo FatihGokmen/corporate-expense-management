@@ -35,3 +35,8 @@ dotnet_naming_style.underscore_camel.required_prefix = _
 dotnet_diagnostic.CA2007.severity = none
 # Domain exceptions intentionally expose only the constructors we use
 dotnet_diagnostic.CA1032.severity = none
+
+# EF Core migrations are generated code
+[**/Migrations/*.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none
