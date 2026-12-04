@@ -13,6 +13,14 @@ public static class ExpenseEventNames
     public const string Rejected = "expense.rejected";
 }
 
+/// <summary>Values of the message <c>Type</c> field, used by consumers to pick a handler.</summary>
+public static class ExpenseMessageTypes
+{
+    public const string Created = nameof(ExpenseCreated);
+    public const string Approved = nameof(ExpenseApproved);
+    public const string Rejected = nameof(ExpenseRejected);
+}
+
 /// <summary>Published when a request is submitted for approval (Draft → Pending).</summary>
 public sealed record ExpenseCreated(
     Guid ExpenseId,

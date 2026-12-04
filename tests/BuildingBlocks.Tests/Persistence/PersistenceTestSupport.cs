@@ -1,6 +1,7 @@
 using BuildingBlocks.Application.Abstractions;
 using BuildingBlocks.Domain;
 using BuildingBlocks.Infrastructure.Persistence;
+using BuildingBlocks.Infrastructure.Messaging.Inbox;
 using BuildingBlocks.Infrastructure.Messaging.Outbox;
 using BuildingBlocks.Infrastructure.Persistence.Interceptors;
 using Microsoft.EntityFrameworkCore;
@@ -34,6 +35,7 @@ public sealed class TestDbContext(DbContextOptions<TestDbContext> options, ITena
             b.Property(n => n.Text).HasMaxLength(200);
         });
         modelBuilder.ApplyOutbox();
+        modelBuilder.ApplyInbox();
 
         base.OnModelCreating(modelBuilder);
     }
