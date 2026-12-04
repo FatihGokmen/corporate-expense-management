@@ -63,7 +63,36 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  identity:
+    build:
+      context: .
+      dockerfile: src/Services/Identity/Identity.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ConnectionStrings__IdentityDb: Host=postgres;Database=identity_db;Username=identity_service;Password=${IDENTITY_DB_PASSWORD:-identity_dev_password}
+      IdentityServer__IssuerUri: http://identity
+      IdentityServer__InternalBaseAddress: http://localhost:8080
+      IdentityServer__KeyPath: /app/keys
+      IdentityServer__NotificationClientSecret: ${NOTIFICATION_CLIENT_SECRET:-notification_dev_client_secret}
+      # Demo tenants and users (password Demo123!) are created for local evaluation only.
+      Database__MigrateOnStartup: "true"
+      Database__Seed: "true"
+      # The gateway runs on the compose network; its X-Forwarded-For is trusted, nobody else's.
+      ForwardedHeaders__KnownNetworks__0: ${COMPOSE_NETWORK_CIDR:-172.16.0.0/12}
+      Seq__ServerUrl: http://seq
+    ports:
+      - "${IDENTITY_PORT:-5001}:8080"
+    volumes:
+      - identity-keys:/app/keys
+    depends_on:
+      postgres:
+        condition: service_healthy
+      seq:
+        condition: service_started
+    restart: unless-stopped
+
 volumes:
+  identity-keys:
   postgres-data:
   rabbitmq-data:
   seq-data:
