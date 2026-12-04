@@ -28,16 +28,21 @@ public class ExpenseLifecycleTests
     }
 
     [Fact]
-    public void Description_shorter_than_20_chars_is_rejected()
+    public void Description_of_19_chars_is_rejected()
     {
-        var nineteen = new string('a', 19);
+        var ex = Assert.Throws<DomainException>(() =>
+            Expense.Create(Requester, "Ayse", ExpenseCategory.Other, new Money(10m, Currency.TRY), new string('a', 19)));
+
+        Assert.Equal(ExpenseErrors.DescriptionTooShort, ex.Code);
+    }
+
+    [Fact]
+    public void Description_of_20_chars_is_accepted()
+    {
         var twenty = new string('a', 20);
 
-        var ex = Assert.Throws<DomainException>(() =>
-            Expense.Create(Requester, "Ayse", ExpenseCategory.Other, new Money(10m, Currency.TRY), nineteen));
-        Assert.Equal(ExpenseErrors.DescriptionTooShort, ex.Code);
-
         var expense = Expense.Create(Requester, "Ayse", ExpenseCategory.Other, new Money(10m, Currency.TRY), twenty);
+
         Assert.Equal(twenty, expense.Description);
     }
 
@@ -70,6 +75,23 @@ public class ExpenseLifecycleTests
     }
 
     [Fact]
+    public void Requester_name_is_required()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            Expense.Create(Requester, " ", ExpenseCategory.Other, new Money(10m, Currency.TRY), ValidDescription));
+    }
+
+    [Fact]
+    public void Submit_preconditions_can_be_checked_before_the_rate_is_known()
+    {
+        var expense = NewDraft();
+
+        var ex = Assert.Throws<DomainException>(() => expense.EnsureCanSubmit(Guid.NewGuid()));
+
+        Assert.Equal(ExpenseErrors.NotOwner, ex.Code);
+    }
+
+    [Fact]
     public void Submit_twice_is_invalid_transition()
     {
         var expense = NewDraft();
@@ -81,19 +103,34 @@ public class ExpenseLifecycleTests
     }
 
     [Fact]
-    public void Only_owner_can_update_submit_or_delete()
+    public void Only_owner_can_update()
     {
         var expense = NewDraft();
-        var someoneElse = Guid.NewGuid();
 
-        var update = Assert.Throws<DomainException>(() =>
-            expense.Update(someoneElse, ExpenseCategory.Training, new Money(50m, Currency.EUR), ValidDescription));
-        var submit = Assert.Throws<DomainException>(() => expense.Submit(someoneElse, 1m, Now));
-        var delete = Assert.Throws<DomainException>(() => expense.Delete(someoneElse, Now));
+        var ex = Assert.Throws<DomainException>(() =>
+            expense.Update(Guid.NewGuid(), ExpenseCategory.Training, new Money(50m, Currency.EUR), ValidDescription));
 
-        Assert.Equal(ExpenseErrors.NotOwner, update.Code);
-        Assert.Equal(ExpenseErrors.NotOwner, submit.Code);
-        Assert.Equal(ExpenseErrors.NotOwner, delete.Code);
+        Assert.Equal(ExpenseErrors.NotOwner, ex.Code);
+    }
+
+    [Fact]
+    public void Only_owner_can_submit()
+    {
+        var expense = NewDraft();
+
+        var ex = Assert.Throws<DomainException>(() => expense.Submit(Guid.NewGuid(), 1m, Now));
+
+        Assert.Equal(ExpenseErrors.NotOwner, ex.Code);
+    }
+
+    [Fact]
+    public void Only_owner_can_delete()
+    {
+        var expense = NewDraft();
+
+        var ex = Assert.Throws<DomainException>(() => expense.Delete(Guid.NewGuid(), Now));
+
+        Assert.Equal(ExpenseErrors.NotOwner, ex.Code);
     }
 
     [Fact]
@@ -121,17 +158,23 @@ public class ExpenseLifecycleTests
     }
 
     [Fact]
-    public void Delete_only_in_draft_and_soft()
+    public void Deleting_a_draft_marks_it_deleted()
     {
         var draft = NewDraft();
+
         draft.Delete(Requester, Now);
 
         Assert.True(draft.IsDeleted);
         Assert.Equal(Requester, draft.DeletedBy);
         Assert.Equal(Now, draft.DeletedAt);
+    }
 
+    [Fact]
+    public void Submitted_expense_cannot_be_deleted()
+    {
         var submitted = NewDraft();
         submitted.Submit(Requester, 1m, Now);
+
         var ex = Assert.Throws<DomainException>(() => submitted.Delete(Requester, Now));
 
         Assert.Equal(ExpenseErrors.InvalidStatusTransition, ex.Code);

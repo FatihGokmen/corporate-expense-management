@@ -36,7 +36,7 @@ public class ApprovalRuleTests
     }
 
     [Fact]
-    public void Amount_5000_01_try_requires_admin_after_hr()
+    public void Hr_approval_of_5000_01_try_moves_to_admin_stage_without_event()
     {
         var expense = Submitted(5000.01m);
 
@@ -46,6 +46,13 @@ public class ApprovalRuleTests
         Assert.Equal(ApprovalStage.AwaitingAdmin, expense.Stage);
         Assert.Equal(Hr.UserId, expense.HrApproverId);
         Assert.Empty(expense.DomainEvents);
+    }
+
+    [Fact]
+    public void Admin_approval_after_hr_completes_and_raises_event()
+    {
+        var expense = Submitted(5000.01m);
+        expense.Approve(Hr, Now);
 
         expense.Approve(Admin, Now);
 
@@ -55,12 +62,18 @@ public class ApprovalRuleTests
     }
 
     [Fact]
-    public void Usd_150_with_rate_34_becomes_5100_try_and_requires_admin()
+    public void Usd_150_with_rate_34_is_stored_as_5100_try()
     {
         var expense = Submitted(150m, Currency.USD, 34m);
 
         Assert.Equal(5100m, expense.AmountInTry);
         Assert.Equal(34m, expense.ExchangeRate);
+    }
+
+    [Fact]
+    public void Usd_150_with_rate_34_requires_admin_after_hr()
+    {
+        var expense = Submitted(150m, Currency.USD, 34m);
 
         expense.Approve(Hr, Now);
 
@@ -124,17 +137,32 @@ public class ApprovalRuleTests
     }
 
     [Fact]
-    public void Reject_requires_reason_of_at_least_10_chars()
+    public void Reject_with_9_char_reason_is_refused()
     {
         var expense = Submitted(100m);
 
         var ex = Assert.Throws<DomainException>(() => expense.Reject(Hr, "too short", Now));
-        Assert.Equal(ExpenseErrors.RejectionReasonTooShort, ex.Code);
 
-        var padded = Assert.Throws<DomainException>(() => expense.Reject(Hr, "   too short   ", Now));
-        Assert.Equal(ExpenseErrors.RejectionReasonTooShort, padded.Code);
+        Assert.Equal(ExpenseErrors.RejectionReasonTooShort, ex.Code);
+    }
+
+    [Fact]
+    public void Reject_reason_is_measured_after_trimming()
+    {
+        var expense = Submitted(100m);
+
+        var ex = Assert.Throws<DomainException>(() => expense.Reject(Hr, "   too short   ", Now));
+
+        Assert.Equal(ExpenseErrors.RejectionReasonTooShort, ex.Code);
+    }
+
+    [Fact]
+    public void Reject_with_10_char_reason_rejects_expense()
+    {
+        var expense = Submitted(100m);
 
         expense.Reject(Hr, "no receipt", Now);
+
         Assert.Equal(ExpenseStatus.Rejected, expense.Status);
         Assert.Equal("no receipt", expense.RejectionReason);
     }
@@ -157,17 +185,36 @@ public class ApprovalRuleTests
     }
 
     [Fact]
-    public void Approve_after_final_state_is_invalid_transition()
+    public void Approved_expense_cannot_be_approved_again()
     {
         var approved = Submitted(100m);
         approved.Approve(Hr, Now);
 
+        var ex = Assert.Throws<DomainException>(() => approved.Approve(Hr, Now));
+
+        Assert.Equal(ExpenseErrors.InvalidStatusTransition, ex.Code);
+    }
+
+    [Fact]
+    public void Approved_expense_cannot_be_rejected()
+    {
+        var approved = Submitted(100m);
+        approved.Approve(Hr, Now);
+
+        var ex = Assert.Throws<DomainException>(() => approved.Reject(Hr, "Changed my mind about it", Now));
+
+        Assert.Equal(ExpenseErrors.InvalidStatusTransition, ex.Code);
+    }
+
+    [Fact]
+    public void Rejected_expense_cannot_be_approved()
+    {
         var rejected = Submitted(100m);
         rejected.Reject(Hr, "Missing invoice copy", Now);
 
-        Assert.Equal(ExpenseErrors.InvalidStatusTransition, Assert.Throws<DomainException>(() => approved.Approve(Hr, Now)).Code);
-        Assert.Equal(ExpenseErrors.InvalidStatusTransition, Assert.Throws<DomainException>(() => rejected.Approve(Hr, Now)).Code);
-        Assert.Equal(ExpenseErrors.InvalidStatusTransition, Assert.Throws<DomainException>(() => approved.Reject(Hr, "Changed my mind about it", Now)).Code);
+        var ex = Assert.Throws<DomainException>(() => rejected.Approve(Hr, Now));
+
+        Assert.Equal(ExpenseErrors.InvalidStatusTransition, ex.Code);
     }
 
     [Fact]

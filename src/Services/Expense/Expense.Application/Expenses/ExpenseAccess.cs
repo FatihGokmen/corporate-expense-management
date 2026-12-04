@@ -19,6 +19,12 @@ internal static class ExpenseAccess
     public static Guid RequireUserId(this ICurrentUser user) =>
         user.UserId ?? throw new ForbiddenException("This operation requires a signed-in user.");
 
+    /// <summary>The name is stored on expenses and approvals, so a token without it is not accepted.</summary>
+    public static string RequireName(this ICurrentUser user) =>
+        string.IsNullOrWhiteSpace(user.Name)
+            ? throw new ForbiddenException("The access token does not carry the user's name.")
+            : user.Name;
+
     public static bool SeesOnlyOwnExpenses(this ICurrentUser user) =>
         !user.IsInRole(Roles.Hr) && !user.IsInRole(Roles.Admin);
 

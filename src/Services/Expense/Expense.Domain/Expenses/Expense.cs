@@ -62,6 +62,7 @@ public sealed class Expense : TenantEntity
         string description)
     {
         ArgumentNullException.ThrowIfNull(amount);
+        ArgumentException.ThrowIfNullOrWhiteSpace(requesterName);
 
         return new Expense(requesterId, requesterName, category, amount, NormalizeDescription(description));
     }
@@ -77,11 +78,19 @@ public sealed class Expense : TenantEntity
         Description = NormalizeDescription(description);
     }
 
+    /// <summary>
+    /// Lets the caller validate a submit before doing expensive work such as fetching the exchange rate.
+    /// </summary>
+    public void EnsureCanSubmit(Guid actorId)
+    {
+        EnsureOwner(actorId);
+        EnsureStatus(ExpenseStatus.Draft);
+    }
+
     public void Submit(Guid actorId, decimal rateToTry, DateTime nowUtc)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(rateToTry);
-        EnsureOwner(actorId);
-        EnsureStatus(ExpenseStatus.Draft);
+        EnsureCanSubmit(actorId);
 
         ExchangeRate = rateToTry;
         AmountInTry = Math.Round(Amount.Amount * rateToTry, 2, MidpointRounding.AwayFromZero);
@@ -100,7 +109,7 @@ public sealed class Expense : TenantEntity
         var stage = Stage;
         _history.Add(new ApprovalHistoryEntry(Id, stage, ApprovalDecision.Approved, approver, null, nowUtc));
 
-        if (stage == ApprovalStage.AwaitingHr && ApprovalPolicy.RequiresAdminApproval(AmountInTry!.Value))
+        if (stage == ApprovalStage.AwaitingHr && ApprovalPolicy.RequiresAdminApproval(SubmittedAmountInTry))
         {
             HrApproverId = approver.UserId;
             Stage = ApprovalStage.AwaitingAdmin;
@@ -145,6 +154,10 @@ public sealed class Expense : TenantEntity
 
         MarkDeleted(actorId, nowUtc);
     }
+
+    // Set by Submit, so every pending expense has it; a missing value means the data is corrupt.
+    private decimal SubmittedAmountInTry =>
+        AmountInTry ?? throw new InvalidOperationException($"Expense {Id} is pending without a TRY amount.");
 
     private void EnsureCanDecide(Approver approver)
     {

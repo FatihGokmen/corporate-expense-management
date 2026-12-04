@@ -37,8 +37,8 @@ public sealed class ExpenseApprovalService(
     private async Task<(Expense Expense, Approver Approver)> LoadForDecisionAsync(Guid id, CancellationToken cancellationToken)
     {
         var userId = currentUser.RequireUserId();
+        var approver = new Approver(userId, currentUser.RequireName(), currentUser.Roles);
         var expense = await repository.GetVisibleAsync(id, currentUser, userId, cancellationToken);
-        var approver = new Approver(userId, currentUser.Name ?? string.Empty, currentUser.Roles);
 
         return (expense, approver);
     }

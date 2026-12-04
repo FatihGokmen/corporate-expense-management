@@ -24,9 +24,9 @@ public sealed class ExpenseService(
 
         var expense = Expense.Create(
             userId,
-            currentUser.Name ?? string.Empty,
-            request.Category!.Value,
-            new Money(request.Amount, request.Currency!.Value),
+            currentUser.RequireName(),
+            request.ValidatedCategory(),
+            request.ValidatedAmount(),
             request.Description);
 
         await repository.AddAsync(expense, cancellationToken);
@@ -41,11 +41,7 @@ public sealed class ExpenseService(
         var userId = currentUser.RequireUserId();
         var expense = await repository.GetVisibleAsync(id, currentUser, userId, cancellationToken);
 
-        expense.Update(
-            userId,
-            request.Category!.Value,
-            new Money(request.Amount, request.Currency!.Value),
-            request.Description);
+        expense.Update(userId, request.ValidatedCategory(), request.ValidatedAmount(), request.Description);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return expense.ToDetailDto();
@@ -65,6 +61,7 @@ public sealed class ExpenseService(
     {
         var userId = currentUser.RequireUserId();
         var expense = await repository.GetVisibleAsync(id, currentUser, userId, cancellationToken);
+        expense.EnsureCanSubmit(userId);
 
         var rate = await exchangeRates.GetRateToTryAsync(expense.Amount.Currency, cancellationToken);
         expense.Submit(userId, rate, timeProvider.GetUtcNow().UtcDateTime);

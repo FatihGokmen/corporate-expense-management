@@ -1,6 +1,7 @@
 namespace Expense.Tests.Application;
 
 using BuildingBlocks.Application.Abstractions;
+using BuildingBlocks.Application.Exceptions;
 using Expense.Application.Abstractions;
 using Expense.Application.Expenses;
 using Expense.Application.Expenses.Validators;
@@ -71,6 +72,27 @@ public class ExpenseApprovalServiceTests
         Assert.Equal(ExpenseStatus.Rejected, result.Status);
         Assert.Equal("Receipt is missing for this purchase", result.RejectionReason);
         Assert.Equal(_hrUserId, Assert.Single(result.History).ActorId);
+    }
+
+    [Fact]
+    public async Task Concurrent_decision_conflict_is_reported_not_swallowed()
+    {
+        var expense = StoredPending(1200m);
+        _unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ConcurrencyConflictException());
+
+        await Assert.ThrowsAsync<ConcurrencyConflictException>(() => CreateService().ApproveAsync(expense.Id, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Approve_without_name_claim_is_forbidden()
+    {
+        var expense = StoredPending(1200m);
+        _user.Setup(u => u.Name).Returns((string?)null);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => CreateService().ApproveAsync(expense.Id, CancellationToken.None));
+
+        _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
