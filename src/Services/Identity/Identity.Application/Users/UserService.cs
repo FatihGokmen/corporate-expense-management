@@ -10,13 +10,20 @@ using Identity.Domain.Users;
 namespace Identity.Application.Users;
 
 /// <summary>
-/// Admin operations on users. Tenant isolation comes from the persistence filters: a user of another
-/// tenant is simply not found. Every write checks the caller's current roles in the database, so an
-/// Admin whose role was removed cannot keep managing users with a token issued earlier.
+/// Admin operations on users.
+/// <list type="bullet">
+/// <item>Tenant isolation comes from the persistence filters: a user of another tenant is simply not found.</item>
+/// <item>Every write checks the caller's current roles in the database, so an Admin whose role was removed
+/// cannot keep managing users with a token issued earlier.</item>
+/// <item>Changes that can remove an Admin run under the tenant lock, so the last Admin rule holds under concurrency.</item>
+/// <item>Password resets, role changes and deletions end the user's existing sessions.</item>
+/// </list>
 /// </summary>
 public sealed class UserService(
     IUserRepository users,
     IUnitOfWork unitOfWork,
+    ITenantAdminLock adminLock,
+    IUserSessionRevoker sessions,
     IPasswordHasher passwordHasher,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
@@ -69,6 +76,7 @@ public sealed class UserService(
     public async Task<UserDto> SetRolesAsync(Guid id, SetRolesRequest request, CancellationToken cancellationToken)
     {
         await rolesValidator.ValidateAndThrowAsync(request, cancellationToken);
+        await using var transaction = await adminLock.AcquireAsync(cancellationToken);
         var caller = await EnsureCallerIsAdminAsync(cancellationToken);
         var user = await LoadAsync(id, cancellationToken);
 
@@ -85,6 +93,8 @@ public sealed class UserService(
 
         user.SetRoles(request.Roles);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await sessions.RevokeAllAsync(user.Id, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return ToDto(user);
     }
 
@@ -94,6 +104,8 @@ public sealed class UserService(
         await EnsureCallerIsAdminAsync(cancellationToken);
         var user = await LoadAsync(id, cancellationToken);
 
+        // Sessions first: if saving fails afterwards the user only has to sign in again.
+        await sessions.RevokeAllAsync(user.Id, cancellationToken);
         user.ChangePassword(passwordHasher.Hash(request.NewPassword));
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
@@ -109,6 +121,7 @@ public sealed class UserService(
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
+        await using var transaction = await adminLock.AcquireAsync(cancellationToken);
         var caller = await EnsureCallerIsAdminAsync(cancellationToken);
         var user = await LoadAsync(id, cancellationToken);
 
@@ -124,6 +137,8 @@ public sealed class UserService(
 
         users.Remove(user);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await sessions.RevokeAllAsync(user.Id, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     private async Task<User> LoadAsync(Guid id, CancellationToken cancellationToken) =>
@@ -148,7 +163,7 @@ public sealed class UserService(
 
     private async Task EnsureNotLastAdminAsync(CancellationToken cancellationToken)
     {
-        if (await users.CountActiveAdminsAsync(cancellationToken) <= 1)
+        if (await users.CountActiveAdminsAsync(timeProvider.GetUtcNow().UtcDateTime, cancellationToken) <= 1)
         {
             throw new DomainException(IdentityErrors.LastAdmin, "The tenant must keep at least one Admin.");
         }

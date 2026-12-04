@@ -15,6 +15,8 @@ public class UserServiceTests
 {
     private readonly Mock<IUserRepository> _users = new();
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
+    private readonly Mock<ITenantAdminLock> _adminLock = new();
+    private readonly Mock<IUserSessionRevoker> _sessions = new();
     private readonly Mock<IPasswordHasher> _hasher = new();
     private readonly Mock<ICurrentUser> _currentUser = new();
     private readonly User _admin = User.Create("admin@demo.com", "Admin", "hash", [IdentityRoles.Admin]);
@@ -22,14 +24,17 @@ public class UserServiceTests
     public UserServiceTests()
     {
         _hasher.Setup(h => h.Hash(It.IsAny<string>())).Returns("hashed");
+        _adminLock.Setup(l => l.AcquireAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new Mock<ILockedTransaction>().Object);
         _currentUser.Setup(c => c.UserId).Returns(_admin.Id);
         _users.Setup(u => u.GetByIdAsync(_admin.Id, It.IsAny<CancellationToken>())).ReturnsAsync(_admin);
-        _users.Setup(u => u.CountActiveAdminsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(2);
+        _users.Setup(u => u.CountActiveAdminsAsync(It.IsAny<DateTime>(), It.IsAny<CancellationToken>())).ReturnsAsync(2);
     }
 
     private UserService Service() => new(
         _users.Object,
         _unitOfWork.Object,
+        _adminLock.Object,
+        _sessions.Object,
         _hasher.Object,
         _currentUser.Object,
         new FakeTimeProvider(),
@@ -93,7 +98,7 @@ public class UserServiceTests
     public async Task Last_admin_cannot_lose_admin_role()
     {
         var other = Existing(IdentityRoles.Admin);
-        _users.Setup(u => u.CountActiveAdminsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+        _users.Setup(u => u.CountActiveAdminsAsync(It.IsAny<DateTime>(), It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
         var ex = await Assert.ThrowsAsync<DomainException>(() =>
             Service().SetRolesAsync(other.Id, new SetRolesRequest([IdentityRoles.Personnel]), CancellationToken.None));
@@ -105,7 +110,7 @@ public class UserServiceTests
     public async Task Last_admin_cannot_be_deleted()
     {
         var other = Existing(IdentityRoles.Admin);
-        _users.Setup(u => u.CountActiveAdminsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+        _users.Setup(u => u.CountActiveAdminsAsync(It.IsAny<DateTime>(), It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
         var ex = await Assert.ThrowsAsync<DomainException>(() => Service().DeleteAsync(other.Id, CancellationToken.None));
 
@@ -159,5 +164,28 @@ public class UserServiceTests
         await Service().UnlockAsync(other.Id, CancellationToken.None);
 
         Assert.False(other.IsLockedOut(now));
+    }
+
+    [Fact]
+    public async Task Reset_password_ends_existing_sessions()
+    {
+        var user = Existing(IdentityRoles.Personnel);
+
+        await Service().ResetPasswordAsync(user.Id, new ResetPasswordRequest("Changed456"), CancellationToken.None);
+
+        _sessions.Verify(s => s.RevokeAllAsync(user.Id, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Role_change_and_delete_end_existing_sessions()
+    {
+        var promoted = Existing(IdentityRoles.Personnel);
+        var removed = Existing(IdentityRoles.Personnel);
+
+        await Service().SetRolesAsync(promoted.Id, new SetRolesRequest([IdentityRoles.Hr]), CancellationToken.None);
+        await Service().DeleteAsync(removed.Id, CancellationToken.None);
+
+        _sessions.Verify(s => s.RevokeAllAsync(promoted.Id, It.IsAny<CancellationToken>()), Times.Once);
+        _sessions.Verify(s => s.RevokeAllAsync(removed.Id, It.IsAny<CancellationToken>()), Times.Once);
     }
 }
