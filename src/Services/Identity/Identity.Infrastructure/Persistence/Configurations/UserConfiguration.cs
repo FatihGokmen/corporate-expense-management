@@ -17,6 +17,10 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.PasswordHash).HasMaxLength(500).IsRequired();
         builder.Ignore(u => u.RoleNames);
 
+        // PostgreSQL xmin as optimistic concurrency token: two parallel updates of the same user
+        // (failed login counter, admin changes) cannot silently overwrite each other.
+        builder.Property<uint>("Version").IsRowVersion();
+
         // Email is unique per tenant only; deleted users release their email address.
         builder.HasIndex(u => new { u.TenantId, u.NormalizedEmail })
             .IsUnique()
