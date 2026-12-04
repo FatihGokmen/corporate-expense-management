@@ -1,4 +1,5 @@
 using BuildingBlocks.Application.Abstractions;
+using Identity.Application;
 using Identity.Infrastructure;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,7 @@ public sealed class TestTenantContext : ITenantContext, ITenantContextSetter
 
 public sealed class TestCurrentUser : ICurrentUser
 {
-    public Guid? UserId => null;
+    public Guid? UserId { get; set; }
 
     public string? Name => null;
 
@@ -51,7 +52,9 @@ public sealed class IdentityDatabaseFixture : IAsyncLifetime
         services.AddScoped<TestTenantContext>();
         services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TestTenantContext>());
         services.AddScoped<ITenantContextSetter>(sp => sp.GetRequiredService<TestTenantContext>());
-        services.AddScoped<ICurrentUser, TestCurrentUser>();
+        services.AddScoped<TestCurrentUser>();
+        services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<TestCurrentUser>());
+        services.AddIdentityApplication();
         services.AddIdentityInfrastructure(_container.GetConnectionString());
 
         return services.BuildServiceProvider().CreateAsyncScope();

@@ -14,7 +14,8 @@ public interface IUserRepository : IRepository<User>
 
     Task<bool> EmailExistsAsync(string normalizedEmail, Guid? exceptUserId, CancellationToken cancellationToken);
 
-    Task<int> CountActiveAdminsAsync(CancellationToken cancellationToken);
+    /// <summary>Admins of the current tenant that can sign in now (not locked out).</summary>
+    Task<int> CountActiveAdminsAsync(DateTime nowUtc, CancellationToken cancellationToken);
 
     Task<PagedResult<User>> ListAsync(UserListQuery query, CancellationToken cancellationToken);
 }

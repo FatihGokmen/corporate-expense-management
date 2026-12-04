@@ -36,7 +36,9 @@ public static class DependencyInjection
                 sp.GetRequiredService<SoftDeleteInterceptor>(),
                 sp.GetRequiredService<AuditingInterceptor>()));
 
-        services.AddScoped<IUnitOfWork, UnitOfWork<IdentityDbContext>>();
+        services.AddScoped<IUnitOfWork, IdentityUnitOfWork>();
+        services.AddScoped<ITenantAdminLock, TenantAdminLock>();
+        services.AddScoped<IUserSessionRevoker, PersistedGrantSessionRevoker>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();

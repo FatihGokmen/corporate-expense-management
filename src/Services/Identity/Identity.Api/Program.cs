@@ -1,4 +1,5 @@
 using BuildingBlocks.Web;
+using BuildingBlocks.Web.Authentication;
 using BuildingBlocks.Web.Correlation;
 using BuildingBlocks.Web.Logging;
 using BuildingBlocks.Web.OpenApi;
@@ -8,6 +9,7 @@ using Identity.Api.IdentityServer;
 using Identity.Application;
 using Identity.Infrastructure;
 using Identity.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
 
@@ -61,6 +63,16 @@ builder.Services
     .AddResourceOwnerValidator<TenantPasswordValidator>()
     .AddProfileService<ProfileService>();
 
+// The users API lives in this host, so its tokens are validated in-process instead of over HTTP.
+builder.Services.AddAuthentication()
+    .AddLocalApi(options => options.ExpectedScope = PlatformScopes.IdentityApi);
+builder.Services.AddPlatformAuthorization();
+
+// IdentityServer serves /connect/* from middleware and its default scheme is a cookie, so a fallback policy would
+// turn every unknown path into a login redirect. Here each controller declares its own authorization instead
+// (enforced by a test).
+builder.Services.Configure<AuthorizationOptions>(options => options.FallbackPolicy = null);
+
 builder.Services.AddTransient<InternalCallMarkerHandler>();
 builder.Services.AddHttpClient<TokenEndpointClient>()
     .AddHttpMessageHandler<CorrelationIdDelegatingHandler>()
@@ -72,7 +84,8 @@ builder.Services.AddAuthRateLimiting(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddPlatformOpenApi(
     "Identity API",
-    "Sign-in and token endpoints. Use POST /api/v1/auth/login with a tenant code (acme or globex) and a demo user.");
+    "Sign-in, token and user administration endpoints. Sign in with POST /api/v1/auth/login using a tenant code "
+    + "(acme or globex) and a demo user, then send the access token as a Bearer token.");
 builder.Services.AddPlatformHealthChecks()
     .AddDbContextCheck<IdentityDbContext>(tags: [WebApplicationExtensions.ReadyTag]);
 

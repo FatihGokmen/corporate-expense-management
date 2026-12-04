@@ -22,8 +22,10 @@ internal sealed class UserRepository(IdentityDbContext context)
     public Task<bool> EmailExistsAsync(string normalizedEmail, Guid? exceptUserId, CancellationToken cancellationToken) =>
         Set.AnyAsync(u => u.NormalizedEmail == normalizedEmail && u.Id != exceptUserId, cancellationToken);
 
-    public Task<int> CountActiveAdminsAsync(CancellationToken cancellationToken) =>
-        Set.CountAsync(u => u.Roles.Any(r => r.Role == IdentityRoles.Admin), cancellationToken);
+    public Task<int> CountActiveAdminsAsync(DateTime nowUtc, CancellationToken cancellationToken) =>
+        Set.CountAsync(
+            u => u.Roles.Any(r => r.Role == IdentityRoles.Admin) && (u.LockoutEndUtc == null || u.LockoutEndUtc <= nowUtc),
+            cancellationToken);
 
     public async Task<PagedResult<User>> ListAsync(UserListQuery query, CancellationToken cancellationToken)
     {
