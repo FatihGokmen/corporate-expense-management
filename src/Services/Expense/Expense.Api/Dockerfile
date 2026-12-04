@@ -21,10 +21,6 @@ COPY src/Services/Expense/ src/Services/Expense/
 RUN dotnet publish src/Services/Expense/Expense.Api/Expense.Api.csproj -c Release -o /app/publish --no-restore -p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
-# curl is only used by the container health check.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
