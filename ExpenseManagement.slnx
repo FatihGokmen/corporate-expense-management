@@ -10,6 +10,7 @@
   <Folder Name="/src/Services/Expense/">
     <Project Path="src/Services/Expense/Expense.Application/Expense.Application.csproj" />
     <Project Path="src/Services/Expense/Expense.Domain/Expense.Domain.csproj" />
+    <Project Path="src/Services/Expense/Expense.Infrastructure/Expense.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Architecture.Tests/Architecture.Tests.csproj" />
