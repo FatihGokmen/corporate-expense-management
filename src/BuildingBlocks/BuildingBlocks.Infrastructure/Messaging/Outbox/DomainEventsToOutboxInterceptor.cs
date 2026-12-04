@@ -13,8 +13,7 @@ namespace BuildingBlocks.Infrastructure.Messaging.Outbox;
 /// </summary>
 public sealed class DomainEventsToOutboxInterceptor(
     IIntegrationEventMapper mapper,
-    ICorrelationContext correlation,
-    TimeProvider timeProvider) : SaveChangesInterceptor
+    ICorrelationContext correlation) : SaveChangesInterceptor
 {
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -60,7 +59,7 @@ public sealed class DomainEventsToOutboxInterceptor(
                     Payload = JsonSerializer.Serialize(message.Payload, JsonSerializerOptions.Web),
                     TenantId = aggregate is ITenantScoped scoped ? scoped.TenantId : Guid.Empty,
                     CorrelationId = correlation.CorrelationId,
-                    OccurredAt = timeProvider.GetUtcNow().UtcDateTime,
+                    OccurredAt = domainEvent.OccurredAtUtc,
                 });
             }
 
