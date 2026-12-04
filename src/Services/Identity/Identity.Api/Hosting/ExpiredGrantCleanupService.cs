@@ -34,6 +34,6 @@ internal sealed partial class ExpiredGrantCleanupService(
     [LoggerMessage(Level = LogLevel.Information, Message = "Removed {Count} expired grants")]
     private partial void LogRemoved(int count);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Expired grant cleanup failed")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "Expired grant cleanup failed")]
     private partial void LogFailed(Exception exception);
 }
