@@ -11,22 +11,42 @@ public class ValidatorTests
     [Fact]
     public void Validator_rejects_19_char_description()
     {
-        var validator = new CreateExpenseRequestValidator();
+        var result = new CreateExpenseRequestValidator().Validate(
+            new CreateExpenseRequest(ExpenseCategory.Travel, 10m, Currency.TRY, Description20[..19]));
 
-        var tooShort = validator.Validate(new CreateExpenseRequest(ExpenseCategory.Travel, 10m, Currency.TRY, Description20[..19]));
-        var exact = validator.Validate(new CreateExpenseRequest(ExpenseCategory.Travel, 10m, Currency.TRY, Description20));
-
-        Assert.Contains(tooShort.Errors, e => e.PropertyName == nameof(CreateExpenseRequest.Description));
-        Assert.True(exact.IsValid);
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(CreateExpenseRequest.Description));
     }
 
     [Fact]
-    public void Validator_rejects_missing_category_currency_and_non_positive_amount()
+    public void Validator_accepts_20_char_description()
     {
-        var result = new CreateExpenseRequestValidator().Validate(new CreateExpenseRequest(null, 0m, null, Description20));
+        var result = new CreateExpenseRequestValidator().Validate(
+            new CreateExpenseRequest(ExpenseCategory.Travel, 10m, Currency.TRY, Description20));
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void Validator_requires_category()
+    {
+        var result = new CreateExpenseRequestValidator().Validate(new CreateExpenseRequest(null, 10m, Currency.TRY, Description20));
 
         Assert.Contains(result.Errors, e => e.PropertyName == nameof(CreateExpenseRequest.Category));
+    }
+
+    [Fact]
+    public void Validator_requires_currency()
+    {
+        var result = new CreateExpenseRequestValidator().Validate(new CreateExpenseRequest(ExpenseCategory.Travel, 10m, null, Description20));
+
         Assert.Contains(result.Errors, e => e.PropertyName == nameof(CreateExpenseRequest.Currency));
+    }
+
+    [Fact]
+    public void Validator_rejects_zero_amount()
+    {
+        var result = new CreateExpenseRequestValidator().Validate(new CreateExpenseRequest(ExpenseCategory.Travel, 0m, Currency.TRY, Description20));
+
         Assert.Contains(result.Errors, e => e.PropertyName == nameof(CreateExpenseRequest.Amount));
     }
 

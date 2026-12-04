@@ -54,15 +54,18 @@ public class ExpenseServiceTests
         Expense.Create(requesterId, "Someone", ExpenseCategory.Travel, new Money(amount, currency), ValidDescription);
 
     [Fact]
-    public async Task Create_validates_and_saves_through_unit_of_work()
+    public async Task Create_with_invalid_request_saves_nothing()
     {
-        var service = CreateService();
+        await Assert.ThrowsAsync<ValidationException>(() => CreateService().CreateAsync(
+            new CreateExpenseRequest(ExpenseCategory.Travel, 100m, Currency.TRY, "too short"), CancellationToken.None));
 
-        await Assert.ThrowsAsync<ValidationException>(() =>
-            service.CreateAsync(new CreateExpenseRequest(ExpenseCategory.Travel, 100m, Currency.TRY, "too short"), CancellationToken.None));
         _repository.Verify(r => r.AddAsync(It.IsAny<Expense>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
 
-        var result = await service.CreateAsync(
+    [Fact]
+    public async Task Create_saves_draft_through_unit_of_work()
+    {
+        var result = await CreateService().CreateAsync(
             new CreateExpenseRequest(ExpenseCategory.Travel, 100m, Currency.TRY, ValidDescription),
             CancellationToken.None);
 
@@ -126,26 +129,68 @@ public class ExpenseServiceTests
         Assert.Equal(new PageRequest(2, 50), criteria.Page);
     }
 
-    [Fact]
-    public async Task Get_of_invisible_expense_throws_not_found()
+    private Expense StoredPendingOf(Guid requesterId)
     {
-        var othersPending = DraftOf(Guid.NewGuid());
-        othersPending.Submit(othersPending.RequesterId, 34m, Now.UtcDateTime);
+        var expense = DraftOf(requesterId);
+        expense.Submit(requesterId, 34m, Now.UtcDateTime);
+        Stored(expense);
+        return expense;
+    }
+
+    [Fact]
+    public async Task Personnel_cannot_see_someone_elses_expense()
+    {
+        var othersPending = StoredPendingOf(Guid.NewGuid());
+
+        await Assert.ThrowsAsync<NotFoundException>(() => CreateService().GetAsync(othersPending.Id, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Hr_sees_someone_elses_submitted_expense()
+    {
+        ActAs("HR");
+        var othersPending = StoredPendingOf(Guid.NewGuid());
+
+        var visible = await CreateService().GetAsync(othersPending.Id, CancellationToken.None);
+
+        Assert.Equal(othersPending.Id, visible.Id);
+    }
+
+    [Fact]
+    public async Task Hr_cannot_see_someone_elses_draft()
+    {
+        ActAs("HR");
         var othersDraft = DraftOf(Guid.NewGuid());
-        Stored(othersPending);
         Stored(othersDraft);
 
-        // Personnel cannot see anyone else's expense.
-        await Assert.ThrowsAsync<NotFoundException>(() => CreateService().GetAsync(othersPending.Id, CancellationToken.None));
-
-        // HR sees submitted expenses but not other people's drafts.
-        ActAs("HR");
-        var visible = await CreateService().GetAsync(othersPending.Id, CancellationToken.None);
-        Assert.Equal(othersPending.Id, visible.Id);
         await Assert.ThrowsAsync<NotFoundException>(() => CreateService().GetAsync(othersDraft.Id, CancellationToken.None));
+    }
 
-        // Missing record looks the same.
+    [Fact]
+    public async Task Missing_expense_throws_not_found()
+    {
         await Assert.ThrowsAsync<NotFoundException>(() => CreateService().GetAsync(Guid.NewGuid(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Submit_of_an_already_submitted_expense_does_not_fetch_a_rate()
+    {
+        var pending = StoredPendingOf(_userId);
+
+        await Assert.ThrowsAsync<BuildingBlocks.Domain.DomainException>(() => CreateService().SubmitAsync(pending.Id, CancellationToken.None));
+
+        _rates.Verify(r => r.GetRateToTryAsync(It.IsAny<Currency>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Create_without_name_claim_is_forbidden()
+    {
+        _user.Setup(u => u.Name).Returns((string?)null);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            CreateService().CreateAsync(new CreateExpenseRequest(ExpenseCategory.Travel, 100m, Currency.TRY, ValidDescription), CancellationToken.None));
+
+        _repository.Verify(r => r.AddAsync(It.IsAny<Expense>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -158,15 +203,23 @@ public class ExpenseServiceTests
     }
 
     [Fact]
-    public async Task Internal_get_is_only_for_service_callers()
+    public async Task Internal_get_is_forbidden_for_users()
     {
         var expense = DraftOf(Guid.NewGuid());
         _repository.Setup(r => r.GetByIdAsync(expense.Id, It.IsAny<CancellationToken>())).ReturnsAsync(expense);
 
         await Assert.ThrowsAsync<ForbiddenException>(() => CreateService().GetInternalAsync(expense.Id, CancellationToken.None));
+    }
 
+    [Fact]
+    public async Task Internal_get_returns_expense_to_service_callers()
+    {
+        var expense = DraftOf(Guid.NewGuid());
+        _repository.Setup(r => r.GetByIdAsync(expense.Id, It.IsAny<CancellationToken>())).ReturnsAsync(expense);
         _user.Setup(u => u.IsService).Returns(true);
+
         var result = await CreateService().GetInternalAsync(expense.Id, CancellationToken.None);
+
         Assert.Equal(expense.RequesterId, result.RequesterId);
     }
 }
