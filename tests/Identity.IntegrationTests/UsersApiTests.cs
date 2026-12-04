@@ -168,6 +168,36 @@ public class UsersApiTests(TokenTestsFixture fixture) : IClassFixture<TokenTests
     }
 
     [Fact]
+    public async Task Reset_password_invalidates_refresh_tokens_issued_before()
+    {
+        var admin = await ClientFor("acme", "admin@demo.com");
+        var email = UniqueEmail();
+        var id = await CreateUser(admin, email, "Personnel");
+        var tokens = await Factory.LoginAsync("acme", email, "Strong123");
+
+        await admin.PostAsJsonAsync($"/api/v1/users/{id}/reset-password", new { newPassword = "Changed456" });
+
+        var refresh = await Factory.CreateExternalClient().PostAsJsonAsync(
+            "/api/v1/auth/refresh", new { refreshToken = tokens.GetProperty("refreshToken").GetString() });
+        Assert.Equal(HttpStatusCode.BadRequest, refresh.StatusCode);
+    }
+
+    [Fact]
+    public async Task Role_change_invalidates_refresh_tokens_issued_before()
+    {
+        var admin = await ClientFor("acme", "admin@demo.com");
+        var email = UniqueEmail();
+        var id = await CreateUser(admin, email, "Personnel");
+        var tokens = await Factory.LoginAsync("acme", email, "Strong123");
+
+        await admin.PutAsJsonAsync($"/api/v1/users/{id}/roles", new { roles = HrRole });
+
+        var refresh = await Factory.CreateExternalClient().PostAsJsonAsync(
+            "/api/v1/auth/refresh", new { refreshToken = tokens.GetProperty("refreshToken").GetString() });
+        Assert.Equal(HttpStatusCode.BadRequest, refresh.StatusCode);
+    }
+
+    [Fact]
     public async Task Reset_password_lets_user_login_with_new_password_only()
     {
         var admin = await ClientFor("acme", "admin@demo.com");
