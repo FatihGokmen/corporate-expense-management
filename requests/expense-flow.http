@@ -1,0 +1,147 @@
+### Harcama akışı, gateway üzerinden.
+### VS Code REST Client, Rider ve Visual Studio ile çalışır. İstekleri sırayla çalıştırın.
+
+@gateway = http://localhost:8080
+@tenant = acme
+@password = Demo123!
+
+### 1. Personel girişi
+# @name personnel
+POST {{gateway}}/identity/api/v1/auth/login
+Content-Type: application/json
+
+{ "tenantCode": "{{tenant}}", "email": "ayse@demo.com", "password": "{{password}}" }
+
+### 2. İK girişi
+# @name hr
+POST {{gateway}}/identity/api/v1/auth/login
+Content-Type: application/json
+
+{ "tenantCode": "{{tenant}}", "email": "hr@demo.com", "password": "{{password}}" }
+
+### 3. Admin girişi
+# @name admin
+POST {{gateway}}/identity/api/v1/auth/login
+Content-Type: application/json
+
+{ "tenantCode": "{{tenant}}", "email": "admin@demo.com", "password": "{{password}}" }
+
+### 4. Oturumdaki kullanıcı
+GET {{gateway}}/identity/api/v1/users/me
+Authorization: Bearer {{personnel.response.body.accessToken}}
+
+### 5. Talep oluştur (Draft). 200 USD, onaya gönderildiğinde TL karşılığı hesaplanır.
+# @name created
+POST {{gateway}}/expense/api/v1/expenses
+Authorization: Bearer {{personnel.response.body.accessToken}}
+Content-Type: application/json
+X-Correlation-ID: demo-flow-1
+
+{ "category": "Travel", "amount": 200, "currency": "USD", "description": "Ankara müşteri ziyareti, iki günlük konaklama" }
+
+### 6. Taslağı güncelle
+PUT {{gateway}}/expense/api/v1/expenses/{{created.response.body.id}}
+Authorization: Bearer {{personnel.response.body.accessToken}}
+Content-Type: application/json
+
+{ "category": "Travel", "amount": 250, "currency": "USD", "description": "Ankara müşteri ziyareti, iki günlük konaklama ve ulaşım" }
+
+### 7. Onaya gönder (Pending, AwaitingHr). İK'ya bildirim gider.
+POST {{gateway}}/expense/api/v1/expenses/{{created.response.body.id}}/submit
+Authorization: Bearer {{personnel.response.body.accessToken}}
+X-Correlation-ID: demo-flow-1
+
+### 8. İK onaylar. 250 USD > 5.000 TL olduğu için talep Admin onayına geçer (AwaitingAdmin).
+POST {{gateway}}/expense/api/v1/expenses/{{created.response.body.id}}/approve
+Authorization: Bearer {{hr.response.body.accessToken}}
+
+### 9. Admin onaylar (Approved). Talep sahibine bildirim gider.
+POST {{gateway}}/expense/api/v1/expenses/{{created.response.body.id}}/approve
+Authorization: Bearer {{admin.response.body.accessToken}}
+X-Correlation-ID: demo-flow-1
+
+### 10. Detay ve onay geçmişi
+GET {{gateway}}/expense/api/v1/expenses/{{created.response.body.id}}
+Authorization: Bearer {{personnel.response.body.accessToken}}
+
+
+### --- Red akışı ---
+
+### 11. Yeni talep
+# @name toReject
+POST {{gateway}}/expense/api/v1/expenses
+Authorization: Bearer {{personnel.response.body.accessToken}}
+Content-Type: application/json
+
+{ "category": "Supplies", "amount": 1200, "currency": "TRY", "description": "Ekip için ergonomik klavye ve mouse seti" }
+
+### 12. Onaya gönder
+POST {{gateway}}/expense/api/v1/expenses/{{toReject.response.body.id}}/submit
+Authorization: Bearer {{personnel.response.body.accessToken}}
+
+### 13. İK reddeder (red nedeni en az 10 karakter)
+POST {{gateway}}/expense/api/v1/expenses/{{toReject.response.body.id}}/reject
+Authorization: Bearer {{hr.response.body.accessToken}}
+Content-Type: application/json
+
+{ "reason": "Bu çeyrek için ekipman bütçesi doldu" }
+
+
+### --- Liste ve filtreler ---
+
+### 14. Personel yalnız kendi taleplerini görür
+GET {{gateway}}/expense/api/v1/expenses?page=1&pageSize=10
+Authorization: Bearer {{personnel.response.body.accessToken}}
+
+### 15. Admin: onay bekleyenler
+GET {{gateway}}/expense/api/v1/expenses?status=Pending&page=1&pageSize=20
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### 16. İK: tarih aralığı ve kategori
+GET {{gateway}}/expense/api/v1/expenses?from=2026-01-01&to=2026-12-31&category=Travel
+Authorization: Bearer {{hr.response.body.accessToken}}
+
+
+### --- Hatalar ---
+
+### 17. Kısa açıklama: 400
+POST {{gateway}}/expense/api/v1/expenses
+Authorization: Bearer {{personnel.response.body.accessToken}}
+Content-Type: application/json
+
+{ "category": "Other", "amount": 50, "currency": "TRY", "description": "Kısa" }
+
+### 18. Personel onaylayamaz: 403
+POST {{gateway}}/expense/api/v1/expenses/{{toReject.response.body.id}}/approve
+Authorization: Bearer {{personnel.response.body.accessToken}}
+
+### 19. Başka kiracının kullanıcısı bu talebi göremez: 404
+# @name globex
+POST {{gateway}}/identity/api/v1/auth/login
+Content-Type: application/json
+
+{ "tenantCode": "globex", "email": "admin@demo.com", "password": "{{password}}" }
+
+###
+GET {{gateway}}/expense/api/v1/expenses/{{created.response.body.id}}
+Authorization: Bearer {{globex.response.body.accessToken}}
+
+### 20. Internal uç nokta gateway'den açık değil: 404
+GET {{gateway}}/expense/internal/v1/expenses/{{created.response.body.id}}
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+
+### --- Oturum ---
+
+### 21. Token yenile (refresh token tek kullanımlık)
+# @name refreshed
+POST {{gateway}}/identity/api/v1/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{personnel.response.body.refreshToken}}" }
+
+### 22. Çıkış (refresh token iptal edilir)
+POST {{gateway}}/identity/api/v1/auth/logout
+Content-Type: application/json
+
+{ "refreshToken": "{{refreshed.response.body.refreshToken}}" }
