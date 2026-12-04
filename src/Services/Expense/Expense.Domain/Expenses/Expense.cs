@@ -62,6 +62,7 @@ public sealed class Expense : TenantEntity
         string description)
     {
         ArgumentNullException.ThrowIfNull(amount);
+        ArgumentException.ThrowIfNullOrWhiteSpace(requesterName);
 
         return new Expense(requesterId, requesterName, category, amount, NormalizeDescription(description));
     }
@@ -77,11 +78,19 @@ public sealed class Expense : TenantEntity
         Description = NormalizeDescription(description);
     }
 
+    /// <summary>
+    /// Lets the caller validate a submit before doing expensive work such as fetching the exchange rate.
+    /// </summary>
+    public void EnsureCanSubmit(Guid actorId)
+    {
+        EnsureOwner(actorId);
+        EnsureStatus(ExpenseStatus.Draft);
+    }
+
     public void Submit(Guid actorId, decimal rateToTry, DateTime nowUtc)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(rateToTry);
-        EnsureOwner(actorId);
-        EnsureStatus(ExpenseStatus.Draft);
+        EnsureCanSubmit(actorId);
 
         ExchangeRate = rateToTry;
         AmountInTry = Math.Round(Amount.Amount * rateToTry, 2, MidpointRounding.AwayFromZero);
