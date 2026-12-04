@@ -1,5 +1,6 @@
 using BuildingBlocks.Application.Abstractions;
 using BuildingBlocks.Infrastructure.Persistence;
+using Duende.IdentityServer.Models;
 using Identity.Domain.Tenants;
 using Identity.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,8 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
     public DbSet<Tenant> Tenants => Set<Tenant>();
 
     public DbSet<User> Users => Set<User>();
+
+    public DbSet<PersistedGrant> PersistedGrants => Set<PersistedGrant>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

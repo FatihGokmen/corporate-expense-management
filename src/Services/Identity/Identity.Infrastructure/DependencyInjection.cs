@@ -1,4 +1,5 @@
 using BuildingBlocks.Application.Abstractions;
+using Duende.IdentityServer.Stores;
 using BuildingBlocks.Infrastructure.Persistence;
 using BuildingBlocks.Infrastructure.Persistence.Interceptors;
 using Identity.Application.Abstractions;
@@ -6,6 +7,7 @@ using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Persistence.Repositories;
 using Identity.Infrastructure.Persistence.Seed;
 using Identity.Infrastructure.Security;
+using Identity.Infrastructure.Security.Grants;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -39,6 +41,8 @@ public static class DependencyInjection
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
         services.AddScoped<IdentitySeeder>();
+        services.AddScoped<IPersistedGrantStore, PersistedGrantStore>();
+        services.AddScoped<ExpiredGrantCleaner>();
 
         return services;
     }
