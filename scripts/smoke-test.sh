@@ -11,7 +11,8 @@ PASSWORD="${DEMO_PASSWORD:-Demo123!}"
 RUN_ID="smoke-$(date +%s)"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
-field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" <<<"$2" | head -n1; }
+# First "name":"value" pair of a JSON body; top-level fields come before the nested history entries.
+field() { grep -o "\"$1\":\"[^\"]*\"" <<<"$2" | head -n1 | cut -d'"' -f4; }
 
 login() {
   local body
