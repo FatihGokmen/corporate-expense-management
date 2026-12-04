@@ -1,8 +1,11 @@
 using BuildingBlocks.Application.Abstractions;
 using BuildingBlocks.Domain;
 using BuildingBlocks.Infrastructure.Persistence;
+using BuildingBlocks.Infrastructure.Messaging.Inbox;
+using BuildingBlocks.Infrastructure.Messaging.Outbox;
 using BuildingBlocks.Infrastructure.Persistence.Interceptors;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Time.Testing;
 using Testcontainers.PostgreSql;
 
@@ -13,7 +16,11 @@ public sealed class Note : TenantEntity
     public Note(string text) => Text = text;
 
     public string Text { get; set; }
+
+    public void Publish(DateTime occurredAtUtc) => Raise(new NotePublished(Id, occurredAtUtc));
 }
+
+public sealed record NotePublished(Guid NoteId, DateTime OccurredAtUtc) : IDomainEvent;
 
 public sealed class TestDbContext(DbContextOptions<TestDbContext> options, ITenantContext tenant)
     : AppDbContext(options, tenant)
@@ -27,6 +34,8 @@ public sealed class TestDbContext(DbContextOptions<TestDbContext> options, ITena
             b.ToTable("notes");
             b.Property(n => n.Text).HasMaxLength(200);
         });
+        modelBuilder.ApplyOutbox();
+        modelBuilder.ApplyInbox();
 
         base.OnModelCreating(modelBuilder);
     }
@@ -70,14 +79,22 @@ public sealed class PostgresFixture : IAsyncLifetime
 
 public static class PersistenceTestSupport
 {
-    public static TestDbContext CreateContext(PostgresFixture db, FakeTenant tenant, FakeUser user, TimeProvider clock)
+    public static TestDbContext CreateContext(
+        PostgresFixture db,
+        FakeTenant tenant,
+        FakeUser user,
+        TimeProvider clock,
+        params IInterceptor[] extraInterceptors)
     {
         var options = new DbContextOptionsBuilder<TestDbContext>()
             .UseNpgsql(db.ConnectionString)
             .AddInterceptors(
-                new TenantGuardInterceptor(tenant),
-                new SoftDeleteInterceptor(user, clock),
-                new AuditingInterceptor(user, clock))
+                [
+                    new TenantGuardInterceptor(tenant),
+                    new SoftDeleteInterceptor(user, clock),
+                    new AuditingInterceptor(user, clock),
+                    .. extraInterceptors,
+                ])
             .Options;
 
         return new TestDbContext(options, tenant);
