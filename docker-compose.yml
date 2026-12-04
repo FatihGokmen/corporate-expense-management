@@ -63,6 +63,24 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  expense:
+    build:
+      context: .
+      dockerfile: src/Services/Expense/Expense.Api/Dockerfile
+    environment:
+      ConnectionStrings__ExpenseDb: "Host=postgres;Port=5432;Database=expense_db;Username=expense_service;Password=${EXPENSE_DB_PASSWORD:-expense_dev_password}"
+      Auth__Authority: http://identity:8080
+      Auth__ValidIssuer: http://identity
+      Auth__RequireHttpsMetadata: "false"
+      Database__MigrateOnStartup: "true"
+      Seq__ServerUrl: http://seq
+    ports:
+      - "${EXPENSE_PORT:-5002}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   postgres-data:
   rabbitmq-data:

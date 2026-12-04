@@ -1,0 +1,16 @@
+**/bin/
+**/obj/
+**/keys/
+**/TestResults/
+**/.vs/
+**/.vscode/
+**/*.user
+.git/
+.github/
+.vs/
+.vscode/
+.idea/
+.env
+tests/
+deploy/
+*.md
