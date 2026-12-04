@@ -23,7 +23,7 @@ services:
     restart: unless-stopped
 
   rabbitmq:
-    image: rabbitmq:4-management
+    image: rabbitmq:4.4-management
     entrypoint: ["/bin/sh", "/usr/local/bin/render-definitions.sh"]
     environment:
       RABBITMQ_ADMIN_USER: ${RABBITMQ_ADMIN_USER:-admin}
@@ -47,7 +47,7 @@ services:
     restart: unless-stopped
 
   seq:
-    image: datalust/seq:latest
+    image: datalust/seq:2026.2
     environment:
       ACCEPT_EULA: "Y"
       SEQ_FIRSTRUN_ADMINPASSWORD: ${SEQ_ADMIN_PASSWORD:-seq_dev_password}
