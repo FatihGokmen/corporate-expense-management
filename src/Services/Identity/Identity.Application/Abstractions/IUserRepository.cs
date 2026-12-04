@@ -9,6 +9,9 @@ public interface IUserRepository : IRepository<User>
 {
     Task<User?> GetByEmailAsync(string normalizedEmail, CancellationToken cancellationToken);
 
+    /// <summary>Discards local changes and reads the current state, after a concurrency conflict.</summary>
+    Task ReloadAsync(User user, CancellationToken cancellationToken);
+
     Task<bool> EmailExistsAsync(string normalizedEmail, Guid? exceptUserId, CancellationToken cancellationToken);
 
     Task<int> CountActiveAdminsAsync(CancellationToken cancellationToken);

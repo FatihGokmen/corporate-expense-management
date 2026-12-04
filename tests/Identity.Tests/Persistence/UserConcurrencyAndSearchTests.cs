@@ -5,7 +5,7 @@ using Identity.Domain;
 using Identity.Domain.Tenants;
 using Identity.Domain.Users;
 using Identity.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
+using BuildingBlocks.Application.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Identity.Tests.Persistence;
@@ -50,7 +50,7 @@ public class UserConcurrencyAndSearchTests(IdentityDatabaseFixture database) : I
         secondCopy!.RegisterFailedLogin(DateTime.UtcNow);
         await first.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None);
 
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
+        await Assert.ThrowsAsync<ConcurrencyConflictException>(() =>
             second.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None));
     }
 

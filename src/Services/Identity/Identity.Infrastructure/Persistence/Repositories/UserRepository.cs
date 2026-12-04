@@ -16,6 +16,9 @@ internal sealed class UserRepository(IdentityDbContext context)
     public Task<User?> GetByEmailAsync(string normalizedEmail, CancellationToken cancellationToken) =>
         Set.FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
 
+    public Task ReloadAsync(User user, CancellationToken cancellationToken) =>
+        Context.Entry(user).ReloadAsync(cancellationToken);
+
     public Task<bool> EmailExistsAsync(string normalizedEmail, Guid? exceptUserId, CancellationToken cancellationToken) =>
         Set.AnyAsync(u => u.NormalizedEmail == normalizedEmail && u.Id != exceptUserId, cancellationToken);
 
