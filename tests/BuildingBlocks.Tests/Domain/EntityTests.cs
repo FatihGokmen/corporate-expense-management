@@ -1,3 +1,4 @@
+using System.Reflection;
 using BuildingBlocks.Domain;
 
 namespace BuildingBlocks.Tests.Domain;
@@ -6,9 +7,11 @@ public class EntityTests
 {
     private sealed record SomethingHappened(DateTime OccurredAtUtc) : IDomainEvent;
 
+    private static readonly DateTime FixedTime = new(2026, 12, 4, 8, 0, 0, DateTimeKind.Utc);
+
     private sealed class Note : TenantEntity
     {
-        public void DoSomething() => Raise(new SomethingHappened(DateTime.UtcNow));
+        public void DoSomething() => Raise(new SomethingHappened(FixedTime));
     }
 
     [Fact]
@@ -67,7 +70,7 @@ public class EntityTests
         var userId = Guid.NewGuid();
         var at = new DateTime(2026, 12, 4, 10, 0, 0, DateTimeKind.Utc);
 
-        note.MarkDeleted(userId, at);
+        ((ISoftDeletable)note).MarkDeleted(userId, at);
 
         Assert.True(note.IsDeleted);
         Assert.Equal(at, note.DeletedAt);
@@ -83,13 +86,25 @@ public class EntityTests
         var created = new DateTime(2026, 12, 4, 9, 0, 0, DateTimeKind.Utc);
         var updated = created.AddHours(1);
 
-        note.SetCreated(creator, created);
-        note.SetUpdated(editor, updated);
+        IAuditable audited = note;
+        audited.SetCreated(creator, created);
+        audited.SetUpdated(editor, updated);
 
         Assert.Equal(created, note.CreatedAt);
         Assert.Equal(creator, note.CreatedBy);
         Assert.Equal(updated, note.UpdatedAt);
         Assert.Equal(editor, note.UpdatedBy);
+    }
+
+    [Fact]
+    public void Audit_setters_are_not_part_of_the_public_entity_surface()
+    {
+        string[] infrastructureOnly = ["SetCreated", "SetUpdated", "MarkDeleted"];
+
+        foreach (var name in infrastructureOnly)
+        {
+            Assert.Null(typeof(AuditableEntity).GetMethod(name, BindingFlags.Public | BindingFlags.Instance));
+        }
     }
 
     [Fact]
