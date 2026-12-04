@@ -1,6 +1,7 @@
 namespace Expense.Infrastructure.Persistence;
 
 using BuildingBlocks.Application.Abstractions;
+using BuildingBlocks.Infrastructure.Messaging.Outbox;
 using BuildingBlocks.Infrastructure.Persistence;
 using Expense.Domain.Expenses;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,7 @@ public sealed class ExpenseDbContext(DbContextOptions<ExpenseDbContext> options,
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ExpenseDbContext).Assembly);
+        modelBuilder.ApplyOutbox();
         base.OnModelCreating(modelBuilder);
     }
 }
