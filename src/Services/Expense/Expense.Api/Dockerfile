@@ -8,6 +8,7 @@ COPY src/BuildingBlocks/BuildingBlocks.Domain/BuildingBlocks.Domain.csproj src/B
 COPY src/BuildingBlocks/BuildingBlocks.Application/BuildingBlocks.Application.csproj src/BuildingBlocks/BuildingBlocks.Application/
 COPY src/BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj src/BuildingBlocks/BuildingBlocks.Infrastructure/
 COPY src/BuildingBlocks/BuildingBlocks.Web/BuildingBlocks.Web.csproj src/BuildingBlocks/BuildingBlocks.Web/
+COPY src/Contracts/Expense.IntegrationEvents/Expense.IntegrationEvents.csproj src/Contracts/Expense.IntegrationEvents/
 COPY src/Services/Expense/Expense.Domain/Expense.Domain.csproj src/Services/Expense/Expense.Domain/
 COPY src/Services/Expense/Expense.Application/Expense.Application.csproj src/Services/Expense/Expense.Application/
 COPY src/Services/Expense/Expense.Infrastructure/Expense.Infrastructure.csproj src/Services/Expense/Expense.Infrastructure/
@@ -15,6 +16,7 @@ COPY src/Services/Expense/Expense.Api/Expense.Api.csproj src/Services/Expense/Ex
 RUN dotnet restore src/Services/Expense/Expense.Api/Expense.Api.csproj
 
 COPY src/BuildingBlocks/ src/BuildingBlocks/
+COPY src/Contracts/ src/Contracts/
 COPY src/Services/Expense/ src/Services/Expense/
 RUN dotnet publish src/Services/Expense/Expense.Api/Expense.Api.csproj -c Release -o /app/publish --no-restore -p:UseAppHost=false
 
