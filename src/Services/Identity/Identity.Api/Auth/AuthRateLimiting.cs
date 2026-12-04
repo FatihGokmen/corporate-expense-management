@@ -1,4 +1,3 @@
-using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -13,7 +12,11 @@ public sealed class AuthRateLimitSettings
     public TimeSpan Window { get; set; } = TimeSpan.FromMinutes(1);
 }
 
-/// <summary>Limits credential guessing: a fixed number of token requests per client address and window.</summary>
+/// <summary>
+/// Limits credential guessing: a fixed number of token requests per client address and window.
+/// The client address is the one resolved by the forwarded headers middleware, so behind the gateway
+/// every caller still gets its own bucket.
+/// </summary>
 public static class AuthRateLimiting
 {
     private static readonly PathString[] LimitedPaths = ["/connect/token", "/api/v1/auth"];
@@ -22,6 +25,7 @@ public static class AuthRateLimiting
     {
         var settings = configuration.GetSection(AuthRateLimitSettings.SectionName).Get<AuthRateLimitSettings>() ?? new();
 
+        services.AddSingleton<InternalCallMarker>();
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -38,7 +42,7 @@ public static class AuthRateLimiting
                 }
 
                 return RateLimitPartition.GetFixedWindowLimiter(
-                    context.Connection.RemoteIpAddress!.ToString(),
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = settings.PermitLimit,
@@ -58,8 +62,7 @@ public static class AuthRateLimiting
             return false;
         }
 
-        // The auth controller calls /connect/token over loopback; that request was already counted.
-        var address = context.Connection.RemoteIpAddress;
-        return address is not null && !IPAddress.IsLoopback(address);
+        // The auth controller calls /connect/token itself; that sign-in was already counted.
+        return !context.RequestServices.GetRequiredService<InternalCallMarker>().IsPresentOn(context.Request);
     }
 }

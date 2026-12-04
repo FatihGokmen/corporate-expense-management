@@ -1,4 +1,5 @@
 using BuildingBlocks.Application.Abstractions;
+using BuildingBlocks.Application.Exceptions;
 using BuildingBlocks.Domain;
 using Identity.Application.Abstractions;
 using Identity.Domain.Tenants;
@@ -14,7 +15,10 @@ public sealed class CredentialService(
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider) : ICredentialService
 {
-    // Checked when the user does not exist, so that response times do not reveal which emails are registered.
+    private const int MaxSaveAttempts = 3;
+
+    // Checked whenever the real hash is not, so that response times do not reveal
+    // which emails are registered or which accounts are locked.
     private static string? _dummyHash;
 
     public async Task<AuthenticatedUser?> ValidateAsync(string tenantCode, string email, string password, CancellationToken cancellationToken)
@@ -42,13 +46,13 @@ public sealed class CredentialService(
         var now = timeProvider.GetUtcNow().UtcDateTime;
         if (user.IsLockedOut(now))
         {
+            passwordHasher.Verify(DummyHash, password);
             return null;
         }
 
         if (!passwordHasher.Verify(user.PasswordHash, password))
         {
-            user.RegisterFailedLogin(now);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
+            await RegisterFailedLoginAsync(user, now, cancellationToken);
             return null;
         }
 
@@ -79,7 +83,28 @@ public sealed class CredentialService(
         return ToAuthenticatedUser(user);
     }
 
-    private string DummyHash => _dummyHash ??= passwordHasher.Hash(Guid.NewGuid().ToString());
+    private string DummyHash => LazyInitializer.EnsureInitialized(ref _dummyHash, () => passwordHasher.Hash(Guid.NewGuid().ToString()));
+
+    /// <summary>
+    /// Parallel failed attempts on the same account conflict on the row version; the losing attempt
+    /// is applied again on the current state, so no failure is lost from the lockout counter.
+    /// </summary>
+    private async Task RegisterFailedLoginAsync(User user, DateTime now, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            user.RegisterFailedLogin(now);
+            try
+            {
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+                return;
+            }
+            catch (ConcurrencyConflictException) when (attempt < MaxSaveAttempts)
+            {
+                await users.ReloadAsync(user, cancellationToken);
+            }
+        }
+    }
 
     private async Task<Tenant?> FindTenantAsync(string tenantCode, CancellationToken cancellationToken)
     {

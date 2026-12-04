@@ -11,8 +11,13 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 internal sealed class UserRepository(IdentityDbContext context)
     : EfRepository<User, IdentityDbContext>(context), IUserRepository
 {
+    private const string LikeEscape = "\\";
+
     public Task<User?> GetByEmailAsync(string normalizedEmail, CancellationToken cancellationToken) =>
         Set.FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
+
+    public Task ReloadAsync(User user, CancellationToken cancellationToken) =>
+        Context.Entry(user).ReloadAsync(cancellationToken);
 
     public Task<bool> EmailExistsAsync(string normalizedEmail, Guid? exceptUserId, CancellationToken cancellationToken) =>
         Set.AnyAsync(u => u.NormalizedEmail == normalizedEmail && u.Id != exceptUserId, cancellationToken);
@@ -29,8 +34,9 @@ internal sealed class UserRepository(IdentityDbContext context)
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = $"%{query.Search.Trim()}%";
-            users = users.Where(u => EF.Functions.ILike(u.Email, pattern) || EF.Functions.ILike(u.FullName, pattern));
+            var pattern = $"%{EscapeLikePattern(query.Search.Trim())}%";
+            users = users.Where(u =>
+                EF.Functions.ILike(u.Email, pattern, LikeEscape) || EF.Functions.ILike(u.FullName, pattern, LikeEscape));
         }
 
         if (!string.IsNullOrWhiteSpace(query.Role))
@@ -48,4 +54,10 @@ internal sealed class UserRepository(IdentityDbContext context)
 
         return new PagedResult<User>(items, page.Page, page.PageSize, total);
     }
+
+    /// <summary>User input is searched as plain text: LIKE wildcards are escaped.</summary>
+    private static string EscapeLikePattern(string value) => value
+        .Replace(LikeEscape, LikeEscape + LikeEscape, StringComparison.Ordinal)
+        .Replace("%", LikeEscape + "%", StringComparison.Ordinal)
+        .Replace("_", LikeEscape + "_", StringComparison.Ordinal);
 }

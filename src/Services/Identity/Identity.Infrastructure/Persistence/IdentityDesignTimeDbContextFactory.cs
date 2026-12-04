@@ -10,7 +10,8 @@ internal sealed class IdentityDesignTimeDbContextFactory : IDesignTimeDbContextF
     public IdentityDbContext CreateDbContext(string[] args)
     {
         var connectionString = Environment.GetEnvironmentVariable("IDENTITY_DB_CONNECTION")
-            ?? "Host=localhost;Database=identity_db;Username=postgres;Password=postgres";
+            ?? throw new InvalidOperationException(
+                "Set IDENTITY_DB_CONNECTION to a PostgreSQL connection string before running dotnet-ef.");
 
         var options = new DbContextOptionsBuilder<IdentityDbContext>()
             .UseNpgsql(connectionString)
