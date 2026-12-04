@@ -8,13 +8,28 @@ using Microsoft.Extensions.Logging;
 
 namespace BuildingBlocks.Web.Errors;
 
-/// <summary>Maps exceptions to RFC 9457 problem details. Unexpected errors never leak their message.</summary>
+/// <summary>
+/// Maps exceptions to RFC 9457 problem details. Unexpected errors never leak their message.
+/// Input validation (FluentValidation) is 400; a domain rule rejected because of the current state of the
+/// resource (already decided, own expense, last admin, email taken) is 409 with a stable error code.
+/// </summary>
 public sealed partial class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
     ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {
+    /// <summary>Not an official status code; widely used for "client closed request".</summary>
+    public const int ClientClosedRequest = 499;
+
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
+        if (exception is OperationCanceledException && httpContext.RequestAborted.IsCancellationRequested)
+        {
+            // Nobody is waiting for a response, so there is nothing to write and nothing went wrong on our side.
+            LogRequestAborted(logger, httpContext.Request.Path);
+            httpContext.Response.StatusCode = ClientClosedRequest;
+            return true;
+        }
+
         var problem = exception switch
         {
             ValidationException validation => ValidationProblem(validation),
@@ -31,7 +46,7 @@ public sealed partial class GlobalExceptionHandler(
             problem = Problem(StatusCodes.Status500InternalServerError, "Unexpected error", "An unexpected error occurred.");
         }
 
-        httpContext.Response.StatusCode = problem.Status!.Value;
+        httpContext.Response.StatusCode = problem.Status ?? StatusCodes.Status500InternalServerError;
 
         return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
@@ -64,6 +79,9 @@ public sealed partial class GlobalExceptionHandler(
             Title = "Validation failed",
         };
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Request to {Path} was cancelled by the client")]
+    private static partial void LogRequestAborted(ILogger logger, PathString path);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled exception")]
     private static partial void LogUnhandled(ILogger logger, Exception exception);
