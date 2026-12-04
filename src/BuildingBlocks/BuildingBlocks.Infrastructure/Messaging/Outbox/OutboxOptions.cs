@@ -10,4 +10,10 @@ public sealed class OutboxOptions
 
     /// <summary>After this many failed attempts a message is left for manual inspection.</summary>
     public int MaxAttempts { get; set; } = 10;
+
+    /// <summary>
+    /// How long a claimed batch is reserved for one dispatcher. If the process dies while publishing,
+    /// another instance takes the messages over once this expires.
+    /// </summary>
+    public TimeSpan LockDuration { get; set; } = TimeSpan.FromSeconds(30);
 }

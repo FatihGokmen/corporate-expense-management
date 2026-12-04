@@ -29,6 +29,11 @@ public sealed class OutboxMessage
     public int Attempts { get; set; }
 
     public string? LastError { get; set; }
+
+    /// <summary>Dispatcher run that has claimed the row; together with <see cref="LockedUntil"/> it replaces a long row lock.</summary>
+    public Guid? LockId { get; set; }
+
+    public DateTime? LockedUntil { get; set; }
 }
 
 public static class OutboxModelBuilderExtensions
@@ -51,6 +56,8 @@ public static class OutboxModelBuilderExtensions
             b.Property(m => m.ProcessedAt).HasColumnName("processed_at");
             b.Property(m => m.Attempts).HasColumnName("attempts");
             b.Property(m => m.LastError).HasColumnName("last_error").HasMaxLength(2000);
+            b.Property(m => m.LockId).HasColumnName("lock_id");
+            b.Property(m => m.LockedUntil).HasColumnName("locked_until");
             b.HasIndex(m => m.OccurredAt).HasFilter("processed_at IS NULL");
         });
 
