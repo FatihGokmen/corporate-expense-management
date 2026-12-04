@@ -2,6 +2,9 @@
 **/obj/
 **/keys/
 **/TestResults/
+**/.vs/
+**/.vscode/
+**/*.user
 .git/
 .github/
 .vs/
