@@ -125,7 +125,9 @@ public sealed class User : TenantEntity
         }
     }
 
-    public void RegisterSuccessfulLogin()
+    public void RegisterSuccessfulLogin() => Unlock();
+
+    public void Unlock()
     {
         AccessFailedCount = 0;
         LockoutEndUtc = null;
