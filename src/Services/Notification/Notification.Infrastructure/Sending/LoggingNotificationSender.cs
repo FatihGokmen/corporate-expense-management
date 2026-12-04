@@ -4,18 +4,21 @@ using Notification.Domain;
 
 namespace Notification.Infrastructure.Sending;
 
-/// <summary>Mock channel: the notification is written to the log instead of being emailed.</summary>
+/// <summary>
+/// Mock channel: records that a notification was sent instead of emailing it. Only identifiers are logged;
+/// the subject and body contain personal data (names, rejection reasons) and stay out of the logs.
+/// </summary>
 public sealed partial class LoggingNotificationSender(ILogger<LoggingNotificationSender> logger) : INotificationSender
 {
     public Task SendAsync(NotificationMessage message, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(message);
 
-        LogSent(logger, message.Recipient, message.ExpenseId, message.Subject, message.Body);
+        LogSent(logger, message.Kind, message.Recipient, message.ExpenseId, message.TenantId);
         return Task.CompletedTask;
     }
 
     [LoggerMessage(Level = LogLevel.Information,
-        Message = "Notification sent to {Recipient} for expense {ExpenseId}: {Subject} | {Body}")]
-    private static partial void LogSent(ILogger logger, Recipient recipient, Guid expenseId, string subject, string body);
+        Message = "Notification {NotificationKind} sent to {Recipient} for expense {ExpenseId} (tenant {TenantId})")]
+    private static partial void LogSent(ILogger logger, NotificationKind notificationKind, Recipient recipient, Guid expenseId, Guid tenantId);
 }

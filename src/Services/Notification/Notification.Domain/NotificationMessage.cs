@@ -22,4 +22,17 @@ public sealed record Recipient
     public override string ToString() => UserId is { } id ? $"user {id}" : $"role {Role}";
 }
 
-public sealed record NotificationMessage(Guid TenantId, Recipient Recipient, string Subject, string Body, Guid ExpenseId);
+public enum NotificationKind
+{
+    ApprovalRequested,
+    ExpenseApproved,
+    ExpenseRejected,
+}
+
+public sealed record NotificationMessage(
+    Guid TenantId,
+    NotificationKind Kind,
+    Recipient Recipient,
+    string Subject,
+    string Body,
+    Guid ExpenseId);

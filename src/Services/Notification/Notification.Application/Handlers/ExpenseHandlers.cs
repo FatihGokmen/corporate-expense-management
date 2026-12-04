@@ -14,7 +14,7 @@ public sealed class ExpenseCreatedHandler(IExpenseClient expenses, INotification
     protected override Guid ExpenseIdOf(ExpenseCreated integrationEvent) => integrationEvent.ExpenseId;
 
     protected override NotificationMessage Compose(Guid tenantId, ExpenseCreated integrationEvent, ExpenseDetails expense) =>
-        new(tenantId, Recipient.InRole(NotificationTemplates.HrRole), NotificationTemplates.CreatedSubject(expense),
+        new(tenantId, NotificationKind.ApprovalRequested, Recipient.InRole(NotificationTemplates.HrRole), NotificationTemplates.CreatedSubject(expense),
             NotificationTemplates.CreatedBody(expense), expense.Id);
 }
 
@@ -26,7 +26,7 @@ public sealed class ExpenseApprovedHandler(IExpenseClient expenses, INotificatio
     protected override Guid ExpenseIdOf(ExpenseApproved integrationEvent) => integrationEvent.ExpenseId;
 
     protected override NotificationMessage Compose(Guid tenantId, ExpenseApproved integrationEvent, ExpenseDetails expense) =>
-        new(tenantId, Recipient.User(integrationEvent.RequesterId), NotificationTemplates.ApprovedSubject(expense),
+        new(tenantId, NotificationKind.ExpenseApproved, Recipient.User(integrationEvent.RequesterId), NotificationTemplates.ApprovedSubject(expense),
             NotificationTemplates.ApprovedBody(expense), expense.Id);
 }
 
@@ -38,6 +38,6 @@ public sealed class ExpenseRejectedHandler(IExpenseClient expenses, INotificatio
     protected override Guid ExpenseIdOf(ExpenseRejected integrationEvent) => integrationEvent.ExpenseId;
 
     protected override NotificationMessage Compose(Guid tenantId, ExpenseRejected integrationEvent, ExpenseDetails expense) =>
-        new(tenantId, Recipient.User(integrationEvent.RequesterId), NotificationTemplates.RejectedSubject(expense),
+        new(tenantId, NotificationKind.ExpenseRejected, Recipient.User(integrationEvent.RequesterId), NotificationTemplates.RejectedSubject(expense),
             NotificationTemplates.RejectedBody(expense, integrationEvent.Reason), expense.Id);
 }

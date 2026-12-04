@@ -41,6 +41,7 @@ public class HandlerTests
             CancellationToken.None);
 
         Assert.NotNull(_sent);
+        Assert.Equal(NotificationKind.ApprovalRequested, _sent.Kind);
         Assert.Equal("HR", _sent.Recipient.Role);
         Assert.Null(_sent.Recipient.UserId);
         Assert.Equal(Tenant, _sent.TenantId);
