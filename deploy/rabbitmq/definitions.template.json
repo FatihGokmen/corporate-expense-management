@@ -1,0 +1,107 @@
+{
+  "vhosts": [
+    { "name": "/expense" }
+  ],
+  "users": [
+    {
+      "name": "${RABBITMQ_ADMIN_USER}",
+      "password_hash": "${RABBITMQ_ADMIN_PASSWORD_HASH}",
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "tags": ["administrator"]
+    },
+    {
+      "name": "expense-service",
+      "password_hash": "${RABBITMQ_EXPENSE_PASSWORD_HASH}",
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "tags": []
+    },
+    {
+      "name": "notification-service",
+      "password_hash": "${RABBITMQ_NOTIFICATION_PASSWORD_HASH}",
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "tags": []
+    }
+  ],
+  "permissions": [
+    {
+      "user": "${RABBITMQ_ADMIN_USER}",
+      "vhost": "/expense",
+      "configure": ".*",
+      "write": ".*",
+      "read": ".*"
+    },
+    {
+      "user": "expense-service",
+      "vhost": "/expense",
+      "configure": "^expense\\.events$",
+      "write": "^expense\\.events$",
+      "read": "^$"
+    },
+    {
+      "user": "notification-service",
+      "vhost": "/expense",
+      "configure": "^notification\\.expense-events(\\.dlq)?$",
+      "write": "^$",
+      "read": "^notification\\.expense-events$"
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "expense.events",
+      "vhost": "/expense",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "expense.events.dlx",
+      "vhost": "/expense",
+      "type": "fanout",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "notification.expense-events",
+      "vhost": "/expense",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-exchange": "expense.events.dlx"
+      }
+    },
+    {
+      "name": "notification.expense-events.dlq",
+      "vhost": "/expense",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "expense.events",
+      "vhost": "/expense",
+      "destination": "notification.expense-events",
+      "destination_type": "queue",
+      "routing_key": "expense.*",
+      "arguments": {}
+    },
+    {
+      "source": "expense.events.dlx",
+      "vhost": "/expense",
+      "destination": "notification.expense-events.dlq",
+      "destination_type": "queue",
+      "routing_key": "",
+      "arguments": {}
+    }
+  ]
+}
