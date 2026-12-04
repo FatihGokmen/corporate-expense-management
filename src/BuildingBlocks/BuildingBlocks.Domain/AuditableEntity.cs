@@ -1,5 +1,9 @@
 namespace BuildingBlocks.Domain;
 
+/// <summary>
+/// Audit and soft delete fields are filled by persistence interceptors through the interfaces,
+/// so the setters are implemented explicitly and stay off the public surface of the entity.
+/// </summary>
 public abstract class AuditableEntity : AggregateRoot, IAuditable, ISoftDeletable
 {
     public DateTime CreatedAt { get; private set; }
@@ -16,19 +20,22 @@ public abstract class AuditableEntity : AggregateRoot, IAuditable, ISoftDeletabl
 
     public Guid? DeletedBy { get; private set; }
 
-    public void SetCreated(Guid? createdBy, DateTime createdAtUtc)
+    void IAuditable.SetCreated(Guid? createdBy, DateTime createdAtUtc)
     {
         CreatedBy = createdBy;
         CreatedAt = createdAtUtc;
     }
 
-    public void SetUpdated(Guid? updatedBy, DateTime updatedAtUtc)
+    void IAuditable.SetUpdated(Guid? updatedBy, DateTime updatedAtUtc)
     {
         UpdatedBy = updatedBy;
         UpdatedAt = updatedAtUtc;
     }
 
-    public void MarkDeleted(Guid? deletedBy, DateTime deletedAtUtc)
+    void ISoftDeletable.MarkDeleted(Guid? deletedBy, DateTime deletedAtUtc) => MarkDeleted(deletedBy, deletedAtUtc);
+
+    /// <summary>For aggregates whose delete is a domain operation with its own rules.</summary>
+    protected void MarkDeleted(Guid? deletedBy, DateTime deletedAtUtc)
     {
         IsDeleted = true;
         DeletedBy = deletedBy;
