@@ -1,3 +1,4 @@
+using BuildingBlocks.Domain;
 using BuildingBlocks.Application.Abstractions;
 using BuildingBlocks.Application.Exceptions;
 using Identity.Application.Abstractions;
@@ -18,7 +19,7 @@ public class CredentialServiceTests
     private readonly Mock<IPasswordHasher> _hasher = new();
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
     private readonly Tenant _tenant = Tenant.Create("Acme", "acme");
-    private readonly User _user = User.Create("hr@demo.com", "Hr User", "real-hash", [IdentityRoles.Hr]);
+    private readonly User _user = User.Create("hr@demo.com", "Hr User", "real-hash", [Roles.Hr]);
 
     public CredentialServiceTests()
     {

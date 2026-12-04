@@ -1,3 +1,4 @@
+using BuildingBlocks.Domain;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -46,7 +47,7 @@ public class TokenTests(TokenTestsFixture fixture) : IClassFixture<TokenTestsFix
         await using var scope = Factory.Services.CreateAsyncScope();
         var sp = scope.ServiceProvider;
         sp.GetRequiredService<ITenantContextSetter>().SetTenant(tenantId);
-        var user = User.Create(email, "Test User", sp.GetRequiredService<IPasswordHasher>().Hash("Demo123!"), [IdentityRoles.Personnel]);
+        var user = User.Create(email, "Test User", sp.GetRequiredService<IPasswordHasher>().Hash("Demo123!"), [Roles.Personnel]);
         await sp.GetRequiredService<IUserRepository>().AddAsync(user, CancellationToken.None);
         await sp.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None);
         return user;

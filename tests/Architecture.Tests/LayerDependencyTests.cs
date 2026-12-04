@@ -18,7 +18,7 @@ public class LayerDependencyTests
     [
         typeof(Notification.Application.DependencyInjection).Assembly,
         typeof(Expense.Application.DependencyInjection).Assembly,
-        typeof(BuildingBlocks.Application.Roles).Assembly,
+        typeof(BuildingBlocks.Application.Paging.PageRequest).Assembly,
         typeof(Identity.Application.Abstractions.IUserRepository).Assembly,
     ];
 

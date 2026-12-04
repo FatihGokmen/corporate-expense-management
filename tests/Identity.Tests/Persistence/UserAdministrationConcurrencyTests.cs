@@ -48,7 +48,7 @@ public class UserAdministrationConcurrencyTests(IdentityDatabaseFixture database
         await using var scope = database.CreateScope();
         scope.ServiceProvider.GetRequiredService<ITenantContextSetter>().SetTenant(tenantId);
         var users = await scope.ServiceProvider.GetRequiredService<IUserRepository>()
-            .ListAsync(new UserListQuery(Role: IdentityRoles.Admin), CancellationToken.None);
+            .ListAsync(new UserListQuery(Role: Roles.Admin), CancellationToken.None);
         return users.Items.Count;
     }
 
@@ -58,12 +58,12 @@ public class UserAdministrationConcurrencyTests(IdentityDatabaseFixture database
         for (var round = 0; round < 5; round++)
         {
             var tenant = await CreateTenantAsync();
-            var first = await AddUserAsync(tenant, IdentityRoles.Admin);
-            var second = await AddUserAsync(tenant, IdentityRoles.Admin);
+            var first = await AddUserAsync(tenant, Roles.Admin);
+            var second = await AddUserAsync(tenant, Roles.Admin);
 
             await using var firstScope = ScopeFor(tenant, first.Id);
             await using var secondScope = ScopeFor(tenant, second.Id);
-            var demote = new SetRolesRequest([IdentityRoles.Personnel]);
+            var demote = new SetRolesRequest([Roles.Personnel]);
 
             var results = await Task.WhenAll(
                 Run(() => firstScope.ServiceProvider.GetRequiredService<IUserService>().SetRolesAsync(second.Id, demote, CancellationToken.None)),
@@ -78,8 +78,8 @@ public class UserAdministrationConcurrencyTests(IdentityDatabaseFixture database
     public async Task Locked_out_admin_does_not_count_as_active()
     {
         var tenant = await CreateTenantAsync();
-        await AddUserAsync(tenant, IdentityRoles.Admin);
-        await AddUserAsync(tenant, IdentityRoles.Admin, user =>
+        await AddUserAsync(tenant, Roles.Admin);
+        await AddUserAsync(tenant, Roles.Admin, user =>
         {
             for (var i = 0; i < User.MaxFailedLoginAttempts; i++)
             {
@@ -98,12 +98,12 @@ public class UserAdministrationConcurrencyTests(IdentityDatabaseFixture database
     public async Task Duplicate_email_detected_by_the_database_is_reported_as_email_taken()
     {
         var tenant = await CreateTenantAsync();
-        var existing = await AddUserAsync(tenant, IdentityRoles.Personnel);
+        var existing = await AddUserAsync(tenant, Roles.Personnel);
 
         await using var scope = database.CreateScope();
         scope.ServiceProvider.GetRequiredService<ITenantContextSetter>().SetTenant(tenant);
         await scope.ServiceProvider.GetRequiredService<IUserRepository>()
-            .AddAsync(User.Create(existing.Email, "Second", "hash", [IdentityRoles.Personnel]), CancellationToken.None);
+            .AddAsync(User.Create(existing.Email, "Second", "hash", [Roles.Personnel]), CancellationToken.None);
 
         var ex = await Assert.ThrowsAsync<DomainException>(() =>
             scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None));

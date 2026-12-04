@@ -9,7 +9,7 @@ public class UserTests
     private static readonly DateTime Now = new(2026, 12, 4, 10, 0, 0, DateTimeKind.Utc);
 
     private static User NewUser(params string[] roles) =>
-        User.Create("ayse@demo.com", "Ayşe Yılmaz", "hash", roles.Length == 0 ? [IdentityRoles.Personnel] : roles);
+        User.Create("ayse@demo.com", "Ayşe Yılmaz", "hash", roles.Length == 0 ? [Roles.Personnel] : roles);
 
     [Fact]
     public void Fifth_failed_login_locks_user_for_15_minutes()
@@ -64,17 +64,17 @@ public class UserTests
     [Fact]
     public void User_can_have_multiple_roles()
     {
-        var user = NewUser(IdentityRoles.Hr, IdentityRoles.Admin);
+        var user = NewUser(Roles.Hr, Roles.Admin);
 
-        Assert.Equal([IdentityRoles.Admin, IdentityRoles.Hr], user.RoleNames);
+        Assert.Equal([Roles.Admin, Roles.Hr], user.RoleNames);
     }
 
     [Fact]
     public void Removing_the_last_role_is_rejected()
     {
-        var user = NewUser(IdentityRoles.Hr);
+        var user = NewUser(Roles.Hr);
 
-        var ex = Assert.Throws<DomainException>(() => user.RemoveRole(IdentityRoles.Hr));
+        var ex = Assert.Throws<DomainException>(() => user.RemoveRole(Roles.Hr));
 
         Assert.Equal(IdentityErrors.RoleRequired, ex.Code);
     }
@@ -82,7 +82,7 @@ public class UserTests
     [Fact]
     public void Email_is_normalized_for_uniqueness_checks()
     {
-        var user = User.Create("  Ayse@Demo.com ", "Ayşe Yılmaz", "hash", [IdentityRoles.Personnel]);
+        var user = User.Create("  Ayse@Demo.com ", "Ayşe Yılmaz", "hash", [Roles.Personnel]);
 
         Assert.Equal("Ayse@Demo.com", user.Email);
         Assert.Equal("AYSE@DEMO.COM", user.NormalizedEmail);
@@ -92,7 +92,7 @@ public class UserTests
     public void Invalid_email_is_rejected()
     {
         var ex = Assert.Throws<DomainException>(() =>
-            User.Create("not-an-email", "Ayşe Yılmaz", "hash", [IdentityRoles.Personnel]));
+            User.Create("not-an-email", "Ayşe Yılmaz", "hash", [Roles.Personnel]));
 
         Assert.Equal(IdentityErrors.InvalidEmail, ex.Code);
     }

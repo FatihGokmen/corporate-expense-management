@@ -160,7 +160,7 @@ public sealed class User : TenantEntity
 
     private static void EnsureDefined(string role)
     {
-        if (!IdentityRoles.IsDefined(role))
+        if (!BuildingBlocks.Domain.Roles.IsDefined(role))
         {
             throw new DomainException(IdentityErrors.InvalidRole, $"Unknown role '{role}'.");
         }

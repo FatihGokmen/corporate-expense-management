@@ -1,6 +1,6 @@
 namespace Expense.Infrastructure.Persistence.Seed;
 
-using BuildingBlocks.Application;
+using BuildingBlocks.Domain;
 using BuildingBlocks.Application.Abstractions;
 using BuildingBlocks.Infrastructure.Persistence;
 using Expense.Application.Abstractions;

@@ -1,6 +1,6 @@
-namespace BuildingBlocks.Application;
+namespace BuildingBlocks.Domain;
 
-/// <summary>Static roles shared by every tenant.</summary>
+/// <summary>Static roles shared by every tenant and every service; the single definition of the role names.</summary>
 public static class Roles
 {
     public const string Admin = "Admin";

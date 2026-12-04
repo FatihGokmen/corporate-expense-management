@@ -168,7 +168,7 @@ public sealed class Expense : TenantEntity
             throw new DomainException(ExpenseErrors.SelfApproval, "You cannot decide on your own expense.");
         }
 
-        var requiredRole = Stage == ApprovalStage.AwaitingHr ? ApprovalPolicy.HrRole : ApprovalPolicy.AdminRole;
+        var requiredRole = Stage == ApprovalStage.AwaitingHr ? Roles.Hr : Roles.Admin;
         if (!approver.Roles.Contains(requiredRole))
         {
             throw new DomainException(

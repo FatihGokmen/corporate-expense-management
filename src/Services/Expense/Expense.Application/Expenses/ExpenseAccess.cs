@@ -1,6 +1,6 @@
 namespace Expense.Application.Expenses;
 
-using BuildingBlocks.Application;
+using BuildingBlocks.Domain;
 using BuildingBlocks.Application.Abstractions;
 using BuildingBlocks.Application.Exceptions;
 using Expense.Application.Abstractions;

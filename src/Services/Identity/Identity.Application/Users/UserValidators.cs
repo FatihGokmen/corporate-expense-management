@@ -1,4 +1,5 @@
 using BuildingBlocks.Application.Paging;
+using BuildingBlocks.Domain;
 using FluentValidation;
 using Identity.Domain;
 using Identity.Domain.Users;
@@ -18,8 +19,8 @@ internal static class UserRules
 
     public static IRuleBuilderOptions<T, IReadOnlyList<string>> ValidRoles<T>(this IRuleBuilder<T, IReadOnlyList<string>> rule) =>
         rule.NotEmpty()
-            .Must(roles => roles.All(IdentityRoles.IsDefined))
-            .WithMessage($"Roles must be one of: {string.Join(", ", IdentityRoles.All)}.");
+            .Must(roles => roles.All(Roles.IsDefined))
+            .WithMessage($"Roles must be one of: {string.Join(", ", Roles.All)}.");
 }
 
 public sealed class CreateUserRequestValidator : AbstractValidator<CreateUserRequest>
@@ -60,7 +61,7 @@ public sealed class UserListQueryValidator : AbstractValidator<UserListQuery>
         RuleFor(q => q.PageSize).InclusiveBetween(1, PageRequest.MaxPageSize);
         RuleFor(q => q.Search).MaximumLength(100);
         RuleFor(q => q.Role)
-            .Must(role => role is null || IdentityRoles.IsDefined(role))
-            .WithMessage($"Role must be one of: {string.Join(", ", IdentityRoles.All)}.");
+            .Must(role => role is null || Roles.IsDefined(role))
+            .WithMessage($"Role must be one of: {string.Join(", ", Roles.All)}.");
     }
 }

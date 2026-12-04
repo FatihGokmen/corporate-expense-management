@@ -1,4 +1,4 @@
-using BuildingBlocks.Application;
+using BuildingBlocks.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 
