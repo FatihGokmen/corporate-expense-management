@@ -17,7 +17,7 @@ public sealed class Note : TenantEntity
 
     public string Text { get; set; }
 
-    public void Publish() => Raise(new NotePublished(Id, DateTime.UtcNow));
+    public void Publish(DateTime occurredAtUtc) => Raise(new NotePublished(Id, occurredAtUtc));
 }
 
 public sealed record NotePublished(Guid NoteId, DateTime OccurredAtUtc) : IDomainEvent;

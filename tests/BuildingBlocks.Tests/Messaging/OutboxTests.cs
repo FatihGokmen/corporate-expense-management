@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
 using BuildingBlocks.Application.Abstractions;
@@ -51,6 +52,8 @@ public class OutboxTests(MessagingFixture fixture) : IClassFixture<MessagingFixt
 {
     private const string Exchange = "test.events";
 
+    private static readonly DateTime EventTime = new(2026, 12, 5, 7, 59, 30, DateTimeKind.Utc);
+
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 5, 8, 0, 0, TimeSpan.Zero));
 
     private sealed class NoteMapper : IIntegrationEventMapper
@@ -75,10 +78,10 @@ public class OutboxTests(MessagingFixture fixture) : IClassFixture<MessagingFixt
             new FakeTenant { TenantId = tenantId },
             new FakeUser(),
             _clock,
-            new DomainEventsToOutboxInterceptor(new NoteMapper(), correlation, _clock));
+            new DomainEventsToOutboxInterceptor(new NoteMapper(), correlation));
     }
 
-    private OutboxDispatcher<TestDbContext> Dispatcher(IMessagePublisher publisher)
+    private OutboxDispatcher<TestDbContext> Dispatcher(IMessagePublisher publisher, int batchSize = 50)
     {
         var services = new ServiceCollection();
         services.AddScoped(_ => PersistenceTestSupport.CreateContext(fixture.Postgres, new FakeTenant(), new FakeUser(), _clock));
@@ -87,7 +90,7 @@ public class OutboxTests(MessagingFixture fixture) : IClassFixture<MessagingFixt
         return new OutboxDispatcher<TestDbContext>(
             provider.GetRequiredService<IServiceScopeFactory>(),
             publisher,
-            Options.Create(new OutboxOptions()),
+            Options.Create(new OutboxOptions { BatchSize = batchSize, MaxAttempts = 3 }),
             _clock,
             NullLogger<OutboxDispatcher<TestDbContext>>.Instance);
     }
@@ -102,7 +105,7 @@ public class OutboxTests(MessagingFixture fixture) : IClassFixture<MessagingFixt
     {
         await using var context = Context(tenantId);
         var note = new Note("published note");
-        note.Publish();
+        note.Publish(EventTime);
         context.Notes.Add(note);
         await context.SaveChangesAsync();
         return note;
@@ -124,6 +127,7 @@ public class OutboxTests(MessagingFixture fixture) : IClassFixture<MessagingFixt
         Assert.Equal("corr-1", message.CorrelationId);
         Assert.Contains(note.Id.ToString(), message.Payload, StringComparison.Ordinal);
         Assert.Null(message.ProcessedAt);
+        Assert.Equal(EventTime, message.OccurredAt);
         Assert.Empty(note.DomainEvents);
     }
 
@@ -136,7 +140,7 @@ public class OutboxTests(MessagingFixture fixture) : IClassFixture<MessagingFixt
         await using (var context = Context(tenant))
         {
             var note = new Note(new string('x', 500)); // longer than the column allows
-            note.Publish();
+            note.Publish(EventTime);
             context.Notes.Add(note);
             await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
         }
@@ -205,5 +209,89 @@ public class OutboxTests(MessagingFixture fixture) : IClassFixture<MessagingFixt
         Assert.Null(message.ProcessedAt);
         Assert.Equal(1, message.Attempts);
         Assert.Contains("broker down", message.LastError, StringComparison.Ordinal);
+    }
+
+    private sealed class CountingPublisher : IMessagePublisher
+    {
+        public ConcurrentDictionary<Guid, int> Published { get; } = new();
+
+        public async Task PublishAsync(string exchange, string routingKey, MessageEnvelope message, CancellationToken cancellationToken)
+        {
+            await Task.Delay(30, cancellationToken);
+            Published.AddOrUpdate(message.MessageId, 1, (_, count) => count + 1);
+        }
+    }
+
+    [Fact]
+    public async Task Two_dispatchers_running_together_publish_each_message_once()
+    {
+        await ClearOutboxAsync();
+        var tenant = Guid.NewGuid();
+        for (var i = 0; i < 6; i++)
+        {
+            await PublishNoteAsync(tenant);
+        }
+
+        var publisher = new CountingPublisher();
+        var first = Dispatcher(publisher, batchSize: 3);
+        var second = Dispatcher(publisher, batchSize: 3);
+
+        var sent = await Task.WhenAll(
+            first.DispatchPendingAsync(CancellationToken.None),
+            second.DispatchPendingAsync(CancellationToken.None));
+
+        Assert.Equal(6, sent.Sum());
+        Assert.Equal(6, publisher.Published.Count);
+        Assert.All(publisher.Published.Values, count => Assert.Equal(1, count));
+    }
+
+    [Fact]
+    public async Task Message_claimed_by_another_dispatcher_is_skipped_until_the_claim_expires()
+    {
+        await ClearOutboxAsync();
+        var tenant = Guid.NewGuid();
+        await PublishNoteAsync(tenant);
+        var now = _clock.GetUtcNow().UtcDateTime;
+        await using (var context = Context(tenant))
+        {
+            await context.Set<OutboxMessage>().ExecuteUpdateAsync(s => s
+                .SetProperty(m => m.LockId, Guid.NewGuid())
+                .SetProperty(m => m.LockedUntil, now.AddSeconds(10)));
+        }
+
+        var publisher = new CountingPublisher();
+        var dispatcher = Dispatcher(publisher);
+
+        Assert.Equal(0, await dispatcher.DispatchPendingAsync(CancellationToken.None));
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        Assert.Equal(1, await dispatcher.DispatchPendingAsync(CancellationToken.None));
+        Assert.Single(publisher.Published);
+    }
+
+    [Fact]
+    public async Task Message_is_not_retried_after_max_attempts()
+    {
+        await ClearOutboxAsync();
+        var tenant = Guid.NewGuid();
+        await PublishNoteAsync(tenant);
+        var publisher = new Mock<IMessagePublisher>();
+        publisher
+            .Setup(p => p.PublishAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<MessageEnvelope>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("broker down"));
+        var dispatcher = Dispatcher(publisher.Object);
+
+        for (var i = 0; i < 5; i++)
+        {
+            await dispatcher.DispatchPendingAsync(CancellationToken.None);
+        }
+
+        publisher.Verify(
+            p => p.PublishAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<MessageEnvelope>(), It.IsAny<CancellationToken>()),
+            Times.Exactly(3));
+        await using var check = Context(tenant);
+        var message = await check.Set<OutboxMessage>().SingleAsync();
+        Assert.Equal(3, message.Attempts);
+        Assert.Null(message.LockId);
     }
 }
