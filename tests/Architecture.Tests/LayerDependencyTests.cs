@@ -9,12 +9,14 @@ public class LayerDependencyTests
     private static readonly Assembly[] DomainAssemblies =
     [
         typeof(BuildingBlocks.Domain.Entity).Assembly,
+        typeof(Notification.Domain.Recipient).Assembly,
         typeof(Identity.Domain.Users.User).Assembly,
         typeof(Expense.Domain.Expenses.Money).Assembly,
     ];
 
     private static readonly Assembly[] ApplicationAssemblies =
     [
+        typeof(Notification.Application.DependencyInjection).Assembly,
         typeof(Expense.Application.DependencyInjection).Assembly,
         typeof(BuildingBlocks.Application.Roles).Assembly,
         typeof(Identity.Application.Abstractions.IUserRepository).Assembly,

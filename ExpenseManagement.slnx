@@ -10,6 +10,12 @@
     <Project Path="src/Contracts/Expense.IntegrationEvents/Expense.IntegrationEvents.csproj" />
   </Folder>
   <Folder Name="/src/Services/" />
+  <Folder Name="/src/Services/Notification/">
+    <Project Path="src/Services/Notification/Notification.Api/Notification.Api.csproj" />
+    <Project Path="src/Services/Notification/Notification.Application/Notification.Application.csproj" />
+    <Project Path="src/Services/Notification/Notification.Domain/Notification.Domain.csproj" />
+    <Project Path="src/Services/Notification/Notification.Infrastructure/Notification.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Services/Expense/">
     <Project Path="src/Services/Expense/Expense.Api/Expense.Api.csproj" />
     <Project Path="src/Services/Expense/Expense.Application/Expense.Application.csproj" />
@@ -25,6 +31,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Architecture.Tests/Architecture.Tests.csproj" />
     <Project Path="tests/BuildingBlocks.Tests/BuildingBlocks.Tests.csproj" />
+    <Project Path="tests/Notification.Tests/Notification.Tests.csproj" />
     <Project Path="tests/Expense.IntegrationTests/Expense.IntegrationTests.csproj" />
     <Project Path="tests/Identity.IntegrationTests/Identity.IntegrationTests.csproj" />
     <Project Path="tests/Identity.Tests/Identity.Tests.csproj" />
