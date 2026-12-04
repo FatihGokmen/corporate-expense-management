@@ -1,51 +1,67 @@
-using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Options;
 
 namespace BuildingBlocks.Infrastructure.Messaging.Inbox;
 
 /// <summary>
-/// Inserts the inbox row inside a transaction that stays open while the handler runs. A second delivery
-/// of the same message waits on the primary key and then fails with a unique violation, so it is skipped;
-/// if the handler fails the transaction rolls back and the message can be processed again.
+/// Claims messages with one atomic statement instead of keeping a transaction open while the handler runs
+/// (handlers call other services over HTTP). The row is inserted as "in progress"; a second delivery finds it
+/// and is skipped, unless the earlier claim has expired. Completing the entry marks the row as processed;
+/// abandoning it deletes the row so a retry can claim it again.
 /// </summary>
-public sealed class EfInboxStore<TContext>(TContext context, TimeProvider timeProvider) : IInboxStore
+public sealed class EfInboxStore<TContext>(TContext context, TimeProvider timeProvider, IOptions<InboxOptions> options)
+    : IInboxStore
     where TContext : DbContext
 {
-    private const string UniqueViolation = "23505";
-
     public async Task<IInboxEntry?> TryBeginAsync(Guid messageId, string type, CancellationToken cancellationToken)
     {
-        var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        var entry = context.Set<InboxMessage>().Add(new InboxMessage
-        {
-            MessageId = messageId,
-            Type = type,
-            ProcessedAt = timeProvider.GetUtcNow().UtcDateTime,
-        });
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var lockedUntil = now + options.Value.ClaimDuration;
 
-        try
-        {
-            await context.SaveChangesAsync(cancellationToken);
-            return new Entry(transaction);
-        }
-        catch (DbUpdateException ex) when (ex.InnerException is DbException { SqlState: UniqueViolation })
-        {
-            entry.State = EntityState.Detached;
-            await transaction.DisposeAsync();
-            return null;
-        }
-        catch
-        {
-            await transaction.DisposeAsync();
-            throw;
-        }
+        var claimed = await context.Database
+            .SqlQuery<Guid>($"""
+                INSERT INTO inbox_messages (message_id, type, received_at, processed_at, locked_until)
+                VALUES ({messageId}, {type}, {now}, NULL, {lockedUntil})
+                ON CONFLICT (message_id) DO UPDATE SET locked_until = EXCLUDED.locked_until
+                WHERE inbox_messages.processed_at IS NULL AND inbox_messages.locked_until < {now}
+                RETURNING message_id AS "Value"
+                """)
+            .ToListAsync(cancellationToken);
+
+        return claimed.Count == 0 ? null : new Entry(this, messageId);
     }
 
-    private sealed class Entry(IDbContextTransaction transaction) : IInboxEntry
+    private Task<int> CompleteAsync(Guid messageId, CancellationToken cancellationToken)
     {
-        public Task CommitAsync(CancellationToken cancellationToken) => transaction.CommitAsync(cancellationToken);
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        return context.Set<InboxMessage>()
+            .Where(m => m.MessageId == messageId)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(m => m.ProcessedAt, now).SetProperty(m => m.LockedUntil, (DateTime?)null),
+                cancellationToken);
+    }
 
-        public ValueTask DisposeAsync() => transaction.DisposeAsync();
+    private Task<int> ReleaseAsync(Guid messageId) =>
+        context.Set<InboxMessage>()
+            .Where(m => m.MessageId == messageId && m.ProcessedAt == null)
+            .ExecuteDeleteAsync(CancellationToken.None);
+
+    private sealed class Entry(EfInboxStore<TContext> store, Guid messageId) : IInboxEntry
+    {
+        private bool _completed;
+
+        public async Task CompleteAsync(CancellationToken cancellationToken)
+        {
+            await store.CompleteAsync(messageId, cancellationToken);
+            _completed = true;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (!_completed)
+            {
+                await store.ReleaseAsync(messageId);
+            }
+        }
     }
 }

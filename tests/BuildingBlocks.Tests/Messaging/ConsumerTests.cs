@@ -69,6 +69,7 @@ public class ConsumerTests(MessagingFixture fixture) : IClassFixture<MessagingFi
         services.AddSingleton(log);
         services.AddSingleton<TimeProvider>(TimeProvider.System);
         services.AddScoped(_ => PersistenceTestSupport.CreateContext(fixture.Postgres, new FakeTenant(), new FakeUser(), clock));
+        services.Configure<InboxOptions>(_ => { });
         services.AddScoped<IInboxStore, EfInboxStore<TestDbContext>>();
         services.AddScoped<IMessageHandler, RecordingHandler>();
         var provider = services.BuildServiceProvider();

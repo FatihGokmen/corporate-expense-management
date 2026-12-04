@@ -50,8 +50,10 @@ public static class MessagingServiceCollectionExtensions
     {
         services.AddRabbitMq(configuration);
         services.Configure<RabbitMqConsumerOptions>(configuration.GetSection(RabbitMqConsumerOptions.SectionName));
+        services.Configure<InboxOptions>(configuration.GetSection(InboxOptions.SectionName));
         services.AddScoped<IInboxStore, EfInboxStore<TContext>>();
         services.AddHostedService<RabbitMqConsumer>();
+        services.AddHostedService<InboxCleanupService<TContext>>();
         return services;
     }
 

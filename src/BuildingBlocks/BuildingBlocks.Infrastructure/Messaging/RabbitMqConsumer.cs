@@ -180,7 +180,7 @@ public sealed partial class RabbitMqConsumer : BackgroundService
         }
 
         await handler.HandleAsync(envelope, cancellationToken);
-        await inboxEntry.CommitAsync(cancellationToken);
+        await inboxEntry.CompleteAsync(cancellationToken);
         LogHandled(_logger, envelope.Type, envelope.MessageId);
     }
 
