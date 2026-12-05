@@ -40,9 +40,12 @@ public sealed class User : TenantEntity
 
     public DateTime? LockoutEndUtc { get; private set; }
 
+    /// <summary>All role records held in memory, including the ones removed during this change.</summary>
     public IReadOnlyCollection<UserRole> Roles => _roles.AsReadOnly();
 
-    public IReadOnlyList<string> RoleNames => [.. _roles.Select(r => r.Role).Order(StringComparer.Ordinal)];
+    public IReadOnlyList<string> RoleNames => [.. ActiveRoles.Select(r => r.Role).Order(StringComparer.Ordinal)];
+
+    private IEnumerable<UserRole> ActiveRoles => _roles.Where(r => !r.IsDeleted);
 
     public static User Create(string email, string fullName, string passwordHash, IEnumerable<string> roles) =>
         Create(Guid.CreateVersion7(), email, fullName, passwordHash, roles);
@@ -79,33 +82,64 @@ public sealed class User : TenantEntity
             EnsureDefined(role);
         }
 
-        _roles.RemoveAll(r => !requested.Contains(r.Role, StringComparer.Ordinal));
-        foreach (var role in requested.Where(r => !HasRole(r)))
+        foreach (var role in ActiveRoles.Where(r => !requested.Contains(r.Role, StringComparer.Ordinal)))
         {
-            _roles.Add(new UserRole(Id, role));
+            role.Revoke();
+        }
+
+        foreach (var role in requested)
+        {
+            Grant(role);
         }
     }
 
     public void AssignRole(string role)
     {
         EnsureDefined(role);
-        if (!HasRole(role))
-        {
-            _roles.Add(new UserRole(Id, role));
-        }
+        Grant(role);
     }
 
     public void RemoveRole(string role)
     {
-        if (_roles.Count == 1 && HasRole(role))
+        var active = ActiveRoles.ToList();
+        if (active.Count == 1 && HasRole(role))
         {
             throw new DomainException(IdentityErrors.RoleRequired, "A user must have at least one role.");
         }
 
-        _roles.RemoveAll(r => r.Role == role);
+        foreach (var removed in active.Where(r => r.Role == role))
+        {
+            removed.Revoke();
+        }
     }
 
-    public bool HasRole(string role) => _roles.Exists(r => r.Role == role);
+    public bool HasRole(string role) => ActiveRoles.Any(r => r.Role == role);
+
+    protected override void OnTenantAssigned(Guid tenantId)
+    {
+        foreach (var role in _roles)
+        {
+            role.AssignTenant(tenantId);
+        }
+    }
+
+    /// <summary>A role removed earlier in the same change is restored instead of being added twice.</summary>
+    private void Grant(string role)
+    {
+        if (HasRole(role))
+        {
+            return;
+        }
+
+        var removed = _roles.Find(r => r.Role == role && r.IsDeleted);
+        if (removed is not null)
+        {
+            removed.Grant();
+            return;
+        }
+
+        _roles.Add(new UserRole(Id, TenantId, role));
+    }
 
     public void ChangePassword(string passwordHash)
     {

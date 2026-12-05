@@ -120,6 +120,7 @@ Sonuç: Seq'te tek bir `CorrelationId` ile gateway, Expense, Notification ve ger
 
 - Generic `IRepository<T>` (`EfRepository<T>`) ve `IUnitOfWork`; servise özel sorgular kendi repository'sinde (`IExpenseRepository`).
 - Interceptor'lar: kiracı koruması, soft delete (silme `IsDeleted = true` olarak güncellenir), audit alanları (`CreatedAt/By`, `UpdatedAt/By`), domain event → outbox.
+- Kendi tablosu olan alt kayıtlar (onay geçmişi, kullanıcı rolleri) da `TenantId` taşır ve soft delete edilir; tenant'ı bağlı oldukları kayıttan alırlar. Kaldırılan rol silinmez, işaretlenir; aynı rol tekrar verilirse kayıt yeniden açılır.
 - Liste sorguları sayfalıdır (`page`, `pageSize` ≤ 100) ve `PagedResult<T>` döner.
 - Migration'lar her servisin Infrastructure projesindedir, açılışta uygulanır.
 
