@@ -156,10 +156,24 @@ public class ExpenseServiceTests
         Assert.Equal(othersPending.Id, visible.Id);
     }
 
-    [Fact]
-    public async Task Hr_cannot_see_someone_elses_draft()
+    [Theory]
+    [InlineData("HR")]
+    [InlineData("Admin")]
+    public async Task Hr_and_admin_see_someone_elses_draft(string role)
     {
-        ActAs("HR");
+        ActAs(role);
+        var othersDraft = DraftOf(Guid.NewGuid());
+        Stored(othersDraft);
+
+        var visible = await CreateService().GetAsync(othersDraft.Id, CancellationToken.None);
+
+        Assert.Equal(othersDraft.Id, visible.Id);
+        Assert.Equal(ExpenseStatus.Draft, visible.Status);
+    }
+
+    [Fact]
+    public async Task Personnel_cannot_see_someone_elses_draft()
+    {
         var othersDraft = DraftOf(Guid.NewGuid());
         Stored(othersDraft);
 
