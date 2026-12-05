@@ -67,9 +67,21 @@ public class RequestLoggingTests : IAsyncLifetime
         Assert.Equal("500", log.Properties["StatusCode"].ToString());
     }
 
+    [Fact]
+    public async Task Exception_detail_is_logged_by_the_exception_handler()
+    {
+        await _client.GetAsync("/boom");
+
+        // The request log only carries the status; the exception is in the handler's own entry.
+        Assert.Null(RequestLogFor("/boom").Exception);
+        Assert.Single(_sink.All, e => e.Exception is InvalidOperationException { Message: "Unexpected." });
+    }
+
     private sealed class CollectingSink : ILogEventSink
     {
         private readonly ConcurrentQueue<LogEvent> _events = new();
+
+        public IEnumerable<LogEvent> All => _events;
 
         public IEnumerable<LogEvent> Events => _events.Where(e => e.MessageTemplate.Text.StartsWith("HTTP ", StringComparison.Ordinal));
 

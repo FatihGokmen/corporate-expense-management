@@ -99,7 +99,7 @@ public class UserRolePersistenceTests(IdentityDatabaseFixture database) : IClass
     }
 
     [Fact]
-    public async Task Role_can_be_given_back_after_it_was_removed()
+    public async Task Role_given_back_in_a_later_change_gets_a_new_row_and_keeps_the_old_one()
     {
         var tenant = await CreateTenantAsync();
         var userId = await AddUserAsync(tenant, Roles.Hr, Roles.Personnel);
@@ -108,7 +108,16 @@ public class UserRolePersistenceTests(IdentityDatabaseFixture database) : IClass
         await ChangeRolesAsync(tenant, userId, null, Roles.Hr, Roles.Personnel);
 
         await using var check = ScopeFor(tenant);
-        var user = await check.ServiceProvider.GetRequiredService<IdentityDbContext>().Users.SingleAsync(u => u.Id == userId);
+        var db = check.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        var user = await db.Users.SingleAsync(u => u.Id == userId);
         Assert.Equal([Roles.Hr, Roles.Personnel], user.RoleNames);
+
+        var hrRows = await db.Set<UserRole>()
+            .IgnoreQueryFilters([IdentityDbContext.SoftDeleteFilter])
+            .Where(r => r.UserId == userId && r.Role == Roles.Hr)
+            .ToListAsync();
+        Assert.Equal(2, hrRows.Count);
+        Assert.Single(hrRows, r => r.IsDeleted);
+        Assert.Single(hrRows, r => !r.IsDeleted);
     }
 }
