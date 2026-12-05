@@ -61,7 +61,8 @@ builder.Services
     .AddInMemoryApiResources(IdentityServerConfig.ApiResources)
     .AddInMemoryClients(IdentityServerConfig.Clients(settings))
     .AddResourceOwnerValidator<TenantPasswordValidator>()
-    .AddProfileService<ProfileService>();
+    .AddProfileService<ProfileService>()
+    .AddAccessTokenEncryption(builder.Configuration);
 
 // The users API lives in this host, so its tokens are validated in-process instead of over HTTP.
 builder.Services.AddAuthentication()

@@ -44,6 +44,7 @@ public sealed class ExpenseApiFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.UseSetting("ConnectionStrings:ExpenseDb", _postgres.GetConnectionString());
         builder.UseSetting("Database:MigrateOnStartup", "true");
         builder.UseSetting("Auth:Authority", "http://identity.test");
+        builder.UseSetting("TokenEncryption:Key", Convert.ToBase64String(new byte[64]));
         builder.UseSetting("Outbox:PollInterval", "00:00:00.200");
 
         builder.ConfigureTestServices(services =>

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using BuildingBlocks.Web.Authentication;
 using Identity.Api.Auth;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -28,6 +29,12 @@ public class IdentityApiFactory(PostgresContainer postgres, int authPermitLimit 
 {
     public const string NotificationSecret = "test_notification_secret_value";
 
+    public const string TokenEncryptionKey = "p6ysfjPLeUfN0FPoalgkDpVpp2j4ERdIxS3Zz3Z5iyTM3LwLkPNPliVeaqOu0TJUYxct/BXGGzUjxp0c+5FrqA==";
+
+    /// <summary>The key the APIs share with the identity server; lets tests look inside an access token.</summary>
+    public static AccessTokenEncryption Encryption { get; } =
+        new(new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(Convert.FromBase64String(TokenEncryptionKey)));
+
     // Requests from the test client get this address, so the rate limiter treats them as external.
     public static readonly IPAddress ClientAddress = IPAddress.Parse("203.0.113.10");
 
@@ -41,6 +48,7 @@ public class IdentityApiFactory(PostgresContainer postgres, int authPermitLimit 
         builder.UseSetting("IdentityServer:InternalBaseAddress", "http://localhost/");
         builder.UseSetting("IdentityServer:KeyPath", _keyPath);
         builder.UseSetting("IdentityServer:NotificationClientSecret", NotificationSecret);
+        builder.UseSetting("TokenEncryption:Key", TokenEncryptionKey);
         builder.UseSetting("RateLimiting:Auth:PermitLimit", authPermitLimit.ToString(System.Globalization.CultureInfo.InvariantCulture));
         builder.UseSetting("Database:MigrateOnStartup", "true");
         builder.UseSetting("Database:Seed", "true");
