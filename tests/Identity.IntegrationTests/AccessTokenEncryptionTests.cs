@@ -56,6 +56,14 @@ public class AccessTokenEncryptionTests(TokenTestsFixture fixture) : IClassFixtu
         Assert.Equal(HttpStatusCode.Unauthorized, await GetMe(string.Join('.', parts)));
     }
 
+    [Theory]
+    [InlineData("a.b.c.d.e")]
+    [InlineData("....")]
+    public async Task Malformed_five_part_token_is_rejected(string token)
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, await GetMe(token));
+    }
+
     [Fact]
     public async Task Signed_but_unencrypted_token_is_rejected()
     {

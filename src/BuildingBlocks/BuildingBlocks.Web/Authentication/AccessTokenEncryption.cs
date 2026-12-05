@@ -75,19 +75,22 @@ public sealed class AccessTokenEncryption
     /// Returns the inner signed token. The signature, issuer and lifetime are not checked here: the caller
     /// validates the returned token as it would an unencrypted one.
     /// </summary>
-    /// <exception cref="SecurityTokenException">The token was not encrypted with this key or was modified.</exception>
+    /// <exception cref="SecurityTokenDecryptionFailedException">
+    /// The token is malformed, was not encrypted with this key or was modified.
+    /// </exception>
     public string Decrypt(string encryptedToken)
     {
-        JsonWebToken token;
+        // Malformed input surfaces from the token handler as ArgumentException subclasses
+        // (SecurityTokenMalformedException among them), so both families are mapped to one failure.
         try
         {
-            token = new JsonWebToken(encryptedToken);
+            return _handler.DecryptToken(
+                new JsonWebToken(encryptedToken),
+                new TokenValidationParameters { TokenDecryptionKey = Key });
         }
-        catch (ArgumentException ex)
+        catch (Exception ex) when (ex is SecurityTokenException or ArgumentException)
         {
-            throw new SecurityTokenMalformedException("The access token is not a valid JWE.", ex);
+            throw new SecurityTokenDecryptionFailedException("The access token could not be decrypted.", ex);
         }
-
-        return _handler.DecryptToken(token, new TokenValidationParameters { TokenDecryptionKey = Key });
     }
 }

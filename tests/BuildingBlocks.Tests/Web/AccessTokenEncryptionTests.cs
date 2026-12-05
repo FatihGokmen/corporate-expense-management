@@ -84,6 +84,14 @@ public sealed class AccessTokenEncryptionTests : IDisposable
         Assert.ThrowsAny<SecurityTokenException>(() => _encryption.Decrypt(string.Join('.', parts)));
     }
 
+    [Theory]
+    [InlineData("a.b.c.d.e")]
+    [InlineData("....")]
+    public void Decrypt_fails_with_a_token_error_for_malformed_input(string token)
+    {
+        Assert.Throws<SecurityTokenDecryptionFailedException>(() => _encryption.Decrypt(token));
+    }
+
     [Fact]
     public void Only_five_part_tokens_count_as_encrypted()
     {
