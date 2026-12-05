@@ -19,9 +19,10 @@ internal sealed class ExpenseRepository(ExpenseDbContext context)
 
         var query = Set.AsNoTracking();
 
-        query = criteria.OnlyRequesterId is { } requesterId
-            ? query.Where(e => e.RequesterId == requesterId)
-            : query.Where(e => e.Status != ExpenseStatus.Draft || e.RequesterId == criteria.ViewerId);
+        if (criteria.OnlyRequesterId is { } requesterId)
+        {
+            query = query.Where(e => e.RequesterId == requesterId);
+        }
 
         if (criteria.Status is { } status)
         {

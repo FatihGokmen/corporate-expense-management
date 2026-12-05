@@ -89,7 +89,6 @@ public sealed class ExpenseService(
             query.Status,
             query.Category,
             OnlyRequesterId: currentUser.SeesOnlyOwnExpenses() ? userId : null,
-            ViewerId: userId,
             Page: new PageRequest(query.Page, query.PageSize).Normalize());
 
         var page = await repository.SearchAsync(criteria, cancellationToken);
