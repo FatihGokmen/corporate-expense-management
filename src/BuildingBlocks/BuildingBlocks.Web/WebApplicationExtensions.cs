@@ -54,18 +54,22 @@ public static class WebApplicationExtensions
     public static IHealthChecksBuilder AddPlatformHealthChecks(this IServiceCollection services) =>
         services.AddHealthChecks();
 
-    /// <summary>Order matters: correlation first so that every later log line and error response carries it.</summary>
+    /// <summary>
+    /// Order matters: correlation first so that every later log line and error response carries it.
+    /// The request log sits outside the exception handler, so it records the status code the client actually got.
+    /// </summary>
     public static WebApplication UsePlatformMiddleware(this WebApplication app)
     {
         app.UseMiddleware<CorrelationIdMiddleware>();
-        app.UseMiddleware<SecurityHeadersMiddleware>();
-        app.UseExceptionHandler();
-        app.UseStatusCodePages();
 
         if (app.Services.GetService<DiagnosticContext>() is not null)
         {
             app.UseSerilogRequestLogging();
         }
+
+        app.UseMiddleware<SecurityHeadersMiddleware>();
+        app.UseExceptionHandler();
+        app.UseStatusCodePages();
 
         return app;
     }

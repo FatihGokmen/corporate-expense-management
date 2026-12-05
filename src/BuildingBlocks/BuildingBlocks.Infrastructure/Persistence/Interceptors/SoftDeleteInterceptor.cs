@@ -13,6 +13,7 @@ namespace BuildingBlocks.Infrastructure.Persistence.Interceptors;
 /// <item>Children that EF deleted together with the parent (owned collections, cascade deletes) are kept:
 /// soft-deletable children are soft deleted as well, other children are left untouched.</item>
 /// <item>Update fields are stamped here too, so the result does not depend on the order of the interceptors.</item>
+/// <item>Children that the aggregate marked as removed get the deletion time and user here.</item>
 /// </list>
 /// </summary>
 public sealed class SoftDeleteInterceptor(ICurrentUser currentUser, TimeProvider timeProvider) : SaveChangesInterceptor
@@ -47,6 +48,15 @@ public sealed class SoftDeleteInterceptor(ICurrentUser currentUser, TimeProvider
         foreach (var entry in deleted)
         {
             SoftDelete(entry, now);
+        }
+
+        var removedByDomain = context.ChangeTracker.Entries<ISoftDeletable>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified && e.Entity is { IsDeleted: true, DeletedAt: null })
+            .ToList();
+
+        foreach (var entry in removedByDomain)
+        {
+            entry.Entity.MarkDeleted(currentUser.UserId, now);
         }
     }
 

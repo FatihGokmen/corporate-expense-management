@@ -6,16 +6,12 @@ public abstract class TenantEntity : AuditableEntity, ITenantScoped
 
     public void AssignTenant(Guid tenantId)
     {
-        if (tenantId == Guid.Empty)
-        {
-            throw new ArgumentException("Tenant id cannot be empty.", nameof(tenantId));
-        }
+        TenantId = TenantAssignment.Validate(TenantId, tenantId);
+        OnTenantAssigned(TenantId);
+    }
 
-        if (TenantId != Guid.Empty && TenantId != tenantId)
-        {
-            throw new InvalidOperationException("An entity cannot be moved to another tenant.");
-        }
-
-        TenantId = tenantId;
+    /// <summary>Lets an aggregate pass its tenant on to the children it already holds.</summary>
+    protected virtual void OnTenantAssigned(Guid tenantId)
+    {
     }
 }

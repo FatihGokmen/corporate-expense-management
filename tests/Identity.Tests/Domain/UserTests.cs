@@ -124,4 +124,41 @@ public class UserTests
         Assert.Equal("acme", tenant.Code);
         Assert.True(tenant.IsActive);
     }
+
+    [Fact]
+    public void Removed_role_is_kept_and_marked_as_deleted()
+    {
+        var user = NewUser(Roles.Hr, Roles.Personnel);
+
+        user.SetRoles([Roles.Personnel]);
+
+        Assert.Equal([Roles.Personnel], user.RoleNames);
+        Assert.False(user.HasRole(Roles.Hr));
+        var removed = Assert.Single(user.Roles, r => r.Role == Roles.Hr);
+        Assert.True(removed.IsDeleted);
+    }
+
+    [Fact]
+    public void Role_given_back_after_removal_is_active_again()
+    {
+        var user = NewUser(Roles.Hr, Roles.Personnel);
+        user.RemoveRole(Roles.Hr);
+
+        user.AssignRole(Roles.Hr);
+
+        Assert.Equal([Roles.Hr, Roles.Personnel], user.RoleNames);
+        Assert.Single(user.Roles, r => r.Role == Roles.Hr && !r.IsDeleted);
+    }
+
+    [Fact]
+    public void Roles_follow_the_tenant_of_the_user()
+    {
+        var tenantId = Guid.NewGuid();
+        var user = NewUser(Roles.Hr);
+
+        user.AssignTenant(tenantId);
+        user.AssignRole(Roles.Admin);
+
+        Assert.All(user.Roles, r => Assert.Equal(tenantId, r.TenantId));
+    }
 }

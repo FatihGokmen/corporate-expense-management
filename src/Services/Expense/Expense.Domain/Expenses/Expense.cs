@@ -107,7 +107,7 @@ public sealed class Expense : TenantEntity
         EnsureCanDecide(approver);
 
         var stage = Stage;
-        _history.Add(new ApprovalHistoryEntry(Id, stage, ApprovalDecision.Approved, approver, null, nowUtc));
+        _history.Add(new ApprovalHistoryEntry(Id, TenantId, stage, ApprovalDecision.Approved, approver, null, nowUtc));
 
         if (stage == ApprovalStage.AwaitingHr && ApprovalPolicy.RequiresAdminApproval(SubmittedAmountInTry))
         {
@@ -139,7 +139,7 @@ public sealed class Expense : TenantEntity
                 $"Rejection reason must be at least {RejectionReasonMinLength} characters.");
         }
 
-        _history.Add(new ApprovalHistoryEntry(Id, Stage, ApprovalDecision.Rejected, approver, trimmedReason, nowUtc));
+        _history.Add(new ApprovalHistoryEntry(Id, TenantId, Stage, ApprovalDecision.Rejected, approver, trimmedReason, nowUtc));
 
         Status = ExpenseStatus.Rejected;
         Stage = ApprovalStage.Completed;

@@ -2,10 +2,11 @@ using BuildingBlocks.Domain;
 
 namespace Expense.Domain.Expenses;
 
-public sealed class ApprovalHistoryEntry : Entity
+public sealed class ApprovalHistoryEntry : TenantChildEntity
 {
     internal ApprovalHistoryEntry(
         Guid expenseId,
+        Guid tenantId,
         ApprovalStage stage,
         ApprovalDecision decision,
         Approver approver,
@@ -19,6 +20,10 @@ public sealed class ApprovalHistoryEntry : Entity
         ActorName = approver.Name;
         Reason = reason;
         DecidedAt = decidedAtUtc;
+        if (tenantId != Guid.Empty)
+        {
+            AssignTenant(tenantId);
+        }
     }
 
     private ApprovalHistoryEntry()

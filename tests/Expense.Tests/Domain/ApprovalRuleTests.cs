@@ -253,4 +253,18 @@ public class ApprovalRuleTests
                 Assert.Equal(Now.AddHours(1), second.DecidedAt);
             });
     }
+
+    [Fact]
+    public void History_entries_belong_to_the_tenant_of_the_expense()
+    {
+        var tenantId = Guid.NewGuid();
+        var expense = Submitted(100m);
+        expense.AssignTenant(tenantId);
+
+        expense.Reject(Hr, "Receipt is missing for this one", Now);
+
+        var entry = Assert.Single(expense.History);
+        Assert.Equal(tenantId, entry.TenantId);
+        Assert.False(entry.IsDeleted);
+    }
 }
