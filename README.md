@@ -41,7 +41,7 @@ docker compose down -v
 | Identity API | http://localhost:5001/scalar | Doğrudan erişim (geliştirme) |
 | Expense API | http://localhost:5002/scalar | Doğrudan erişim (geliştirme) |
 | Notification | http://localhost:5003/health/ready | Yalnız sağlık kontrolü, HTTP API'si yok |
-| Seq (loglar) | http://localhost:5341 | admin / `seq_dev_password` |
+| Seq (loglar) | http://localhost:5341 | Giriş yok (yalnız yerel geliştirme için) |
 | RabbitMQ yönetim | http://localhost:15672 | admin / `admin_dev_password`, vhost `/expense` |
 
 Scalar'da önce `POST /identity/api/v1/auth/login` ile token alın (giriş uç noktası IP başına dakikada 10 istekle sınırlı), sonra sağ üstteki kimlik doğrulama alanına `accessToken` değerini girin. Hazır istekler için [requests/expense-flow.http](requests/expense-flow.http) (VS Code REST Client / Rider / Visual Studio).
