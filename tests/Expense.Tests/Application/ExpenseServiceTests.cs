@@ -105,11 +105,10 @@ public class ExpenseServiceTests
 
         Assert.Single(result.Items);
         Assert.Equal(_userId, criteria!.OnlyRequesterId);
-        Assert.Equal(_userId, criteria.ViewerId);
     }
 
     [Fact]
-    public async Task Hr_search_sees_all_but_others_drafts()
+    public async Task Hr_search_is_not_limited_to_own_expenses()
     {
         ActAs("HR");
         ExpenseSearchCriteria? criteria = null;
@@ -123,7 +122,6 @@ public class ExpenseServiceTests
             CancellationToken.None);
 
         Assert.Null(criteria!.OnlyRequesterId);
-        Assert.Equal(_userId, criteria.ViewerId);
         Assert.Equal(ExpenseStatus.Pending, criteria.Status);
         Assert.Equal(ExpenseCategory.Travel, criteria.Category);
         Assert.Equal(new PageRequest(2, 50), criteria.Page);
@@ -156,10 +154,24 @@ public class ExpenseServiceTests
         Assert.Equal(othersPending.Id, visible.Id);
     }
 
-    [Fact]
-    public async Task Hr_cannot_see_someone_elses_draft()
+    [Theory]
+    [InlineData("HR")]
+    [InlineData("Admin")]
+    public async Task Hr_and_admin_see_someone_elses_draft(string role)
     {
-        ActAs("HR");
+        ActAs(role);
+        var othersDraft = DraftOf(Guid.NewGuid());
+        Stored(othersDraft);
+
+        var visible = await CreateService().GetAsync(othersDraft.Id, CancellationToken.None);
+
+        Assert.Equal(othersDraft.Id, visible.Id);
+        Assert.Equal(ExpenseStatus.Draft, visible.Status);
+    }
+
+    [Fact]
+    public async Task Personnel_cannot_see_someone_elses_draft()
+    {
         var othersDraft = DraftOf(Guid.NewGuid());
         Stored(othersDraft);
 

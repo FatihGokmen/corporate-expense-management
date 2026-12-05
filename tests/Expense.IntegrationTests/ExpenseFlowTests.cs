@@ -149,6 +149,52 @@ public class ExpenseFlowTests(ExpenseApiFactory factory)
         var list = await factory.AcmeHr().ListAsync("pageSize=100");
 
         Assert.Contains(list.Items, e => e.RequesterId == SeedIds.AcmeMehmet && e.Stage == ApprovalStage.AwaitingAdmin);
-        Assert.DoesNotContain(list.Items, e => e.Status == ExpenseStatus.Draft);
+        Assert.Contains(list.Items, e => e.Status == ExpenseStatus.Draft && e.RequesterId != SeedIds.AcmeHr);
+    }
+
+    [Fact]
+    public async Task Hr_and_admin_see_someone_elses_draft_in_list_and_detail()
+    {
+        var draft = await factory.AcmeAyse().CreateAsync();
+
+        foreach (var client in new[] { factory.AcmeHr(), factory.AcmeAdmin() })
+        {
+            var drafts = await client.ListAsync("status=Draft&pageSize=100");
+            var detail = await client.GetAsync($"{ExpenseRequests.Url}/{draft.Id}");
+
+            Assert.Contains(drafts.Items, e => e.Id == draft.Id);
+            Assert.All(drafts.Items, e => Assert.Equal(ExpenseStatus.Draft, e.Status));
+            Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task Hr_cannot_change_delete_or_submit_someone_elses_draft()
+    {
+        var draft = await factory.AcmeAyse().CreateAsync();
+        var hr = factory.AcmeHr();
+
+        var update = await hr.PutAsJsonAsync(
+            $"{ExpenseRequests.Url}/{draft.Id}",
+            new { category = "Other", amount = 1m, currency = "TRY", description = "İK tarafından değiştirilmeye çalışılan taslak" });
+        var delete = await hr.DeleteAsync($"{ExpenseRequests.Url}/{draft.Id}");
+        var submit = await hr.PostAsync($"{ExpenseRequests.Url}/{draft.Id}/submit", null);
+        var stored = await ExpenseApiFactory.ReadAsync<ExpenseDetailDto>(
+            await factory.AcmeAyse().GetAsync($"{ExpenseRequests.Url}/{draft.Id}"));
+
+        Assert.Equal(HttpStatusCode.Conflict, update.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, delete.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, submit.StatusCode);
+        Assert.Equal(ExpenseStatus.Draft, stored.Status);
+        Assert.Equal(draft.Description, stored.Description);
+    }
+
+    [Fact]
+    public async Task Personnel_still_sees_only_own_expenses()
+    {
+        var list = await factory.AcmeAyse().ListAsync("pageSize=100");
+
+        Assert.NotEmpty(list.Items);
+        Assert.All(list.Items, e => Assert.Equal(SeedIds.AcmeAyse, e.RequesterId));
     }
 }

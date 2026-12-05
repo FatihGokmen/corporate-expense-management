@@ -10,7 +10,7 @@ using Expense.Domain.Expenses;
 /// Who may see which expense:
 /// <list type="bullet">
 /// <item>Users who are only Personnel see their own expenses.</item>
-/// <item>HR and Admin see every expense of the tenant except other people's drafts.</item>
+/// <item>HR and Admin see every expense of the tenant, drafts included. Only the requester can change a draft.</item>
 /// </list>
 /// An expense the caller may not see is reported as not found, so its existence is not revealed.
 /// </summary>
@@ -28,15 +28,8 @@ internal static class ExpenseAccess
     public static bool SeesOnlyOwnExpenses(this ICurrentUser user) =>
         !user.IsInRole(Roles.Hr) && !user.IsInRole(Roles.Admin);
 
-    public static bool CanView(this ICurrentUser user, Guid userId, Expense expense)
-    {
-        if (expense.RequesterId == userId)
-        {
-            return true;
-        }
-
-        return !user.SeesOnlyOwnExpenses() && expense.Status != ExpenseStatus.Draft;
-    }
+    public static bool CanView(this ICurrentUser user, Guid userId, Expense expense) =>
+        expense.RequesterId == userId || !user.SeesOnlyOwnExpenses();
 
     public static async Task<Expense> GetVisibleAsync(
         this IExpenseRepository repository,
