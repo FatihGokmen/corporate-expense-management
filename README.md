@@ -72,7 +72,7 @@ Her kiracıda örnek harcama kayıtları da seed edilir (taslak, bekleyen, onayl
 - Döviz cinsinden taleplerde (USD, EUR) TL karşılığı onaya gönderim anında hesaplanır ve talepte saklanır. Kur servisi mock (`ExchangeRates` ayarı).
 - Red nedeni en az 10, açıklama en az 20 karakter olmalıdır.
 - Kimse kendi talebini onaylayamaz; İK onayını veren kişi aynı talebi Admin olarak da onaylayamaz.
-- Personel yalnız kendi taleplerini görür. İK ve Admin kiracının tüm taleplerini görür (başkalarının taslakları hariç).
+- Personel yalnız kendi taleplerini görür. İK ve Admin kiracının tüm taleplerini taslaklar dahil görür; taslağı yalnız sahibi düzenleyebilir, silebilir ve onaya gönderebilir.
 - Görülmeyen ya da başka kiracıya ait talep için `404` döner, kaydın varlığı açığa çıkmaz.
 - Silme soft delete'tir.
 
