@@ -90,7 +90,7 @@ Her kiracıda örnek harcama kayıtları da seed edilir (taslak, bekleyen, onayl
 | Pagination ve filtreler | `GET /api/v1/expenses?from=&to=&status=&category=&page=&pageSize=` (pageSize en fazla 100) |
 | Migration ve seed | EF Core migrations, açılışta uygulanır; demo kiracı, kullanıcı ve harcamalar |
 | Outbox (bonus) | Domain event'ler aynı transaction'da outbox tablosuna yazılır, arka plan servisi yayınlar |
-| OAuth2 (bonus) | Duende IdentityServer: password grant (+ `tenant`), refresh token, servisler arası client_credentials |
+| OAuth2 (bonus) | Duende IdentityServer: password grant (+ `tenant`), refresh token, servisler arası client_credentials. Access token imzalı ve şifreli (JWE), ayrıntı [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#access-token-şifreleme) |
 | Unit test (bonus) | xUnit + Moq; entegrasyon testleri Testcontainers ile gerçek PostgreSQL üstünde |
 | docker-compose (bonus) | Tek komutla tüm sistem |
 | Swagger / Scalar (bonus) | Gateway üstünden birleşik Scalar |
@@ -106,7 +106,8 @@ Her kiracıda örnek harcama kayıtları da seed edilir (taslak, bekleyen, onayl
 ## Bilinen sınırlar
 
 - 5.000 TL üzeri taleplerde İK onayından sonra Admin'e ayrı bir bildirim gitmez. Dokümandaki üç event'in dışına çıkmamak için yeni bir event eklenmedi; Admin bekleyen talepleri `status=Pending` filtresiyle listeden görür.
-- `docker-compose.yml` ve `.env.example` içindeki şifreler yalnız yerel geliştirme içindir.
+- `docker-compose.yml` ve `.env.example` içindeki şifreler ve token şifreleme anahtarı yalnız yerel geliştirme içindir; gerçek ortamda `TOKEN_ENCRYPTION_KEY` yeniden üretilmeli ve gizli tutulmalıdır.
+- Access token şifreli olduğu için jwt.io gibi araçlarla içi görüntülenemez. Token içeriğine bakmak gerekirse `TokenEncryption:Key` ile açılır.
 - Gateway token doğrulamaz, yalnız yönlendirir; doğrulama her serviste yapılır. `/internal` yolları gateway'den dışarı açılmaz.
 - Servisler arası trafik compose ağında düz HTTP'dir; gerçek ortamda TLS arkasında çalışması gerekir.
 

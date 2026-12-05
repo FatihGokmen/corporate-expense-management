@@ -37,7 +37,7 @@ public class TokenTests(TokenTestsFixture fixture) : IClassFixture<TokenTestsFix
     private IdentityApiFactory Factory => fixture.Factory;
 
     private static JsonWebToken Read(JsonElement tokens) =>
-        new(tokens.GetProperty("accessToken").GetString()!);
+        new(IdentityApiFactory.Encryption.Decrypt(tokens.GetProperty("accessToken").GetString()!));
 
     private async Task<HttpResponseMessage> LoginRaw(string tenant, string email, string password) =>
         await Factory.CreateExternalClient().PostAsJsonAsync("/api/v1/auth/login", new { tenantCode = tenant, email, password });
@@ -159,7 +159,7 @@ public class TokenTests(TokenTestsFixture fixture) : IClassFixture<TokenTestsFix
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        var jwt = new JsonWebToken(body.GetProperty("access_token").GetString()!);
+        var jwt = new JsonWebToken(IdentityApiFactory.Encryption.Decrypt(body.GetProperty("access_token").GetString()!));
         Assert.Equal("expense.internal", jwt.GetClaim("scope").Value);
         Assert.False(jwt.TryGetClaim("sub", out _));
         Assert.False(jwt.TryGetClaim("tenant_id", out _));

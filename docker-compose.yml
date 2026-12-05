@@ -82,6 +82,7 @@ services:
       Auth__Authority: http://identity:8080
       Auth__ValidIssuer: http://identity
       Auth__RequireHttpsMetadata: "false"
+      TokenEncryption__Key: ${TOKEN_ENCRYPTION_KEY:-tdC1Q6eEqdzWSHAJAHDzBH2fUoCZTJe+rPW8rGPTxcpY5on4SmBpnhoigwwN6EwgZ5VedeT3huQTgiUXJbtBSg==}
       Database__MigrateOnStartup: "true"
       RabbitMq__HostName: rabbitmq
       RabbitMq__UserName: expense-service
@@ -110,6 +111,7 @@ services:
       IdentityServer__InternalBaseAddress: http://localhost:8080
       IdentityServer__KeyPath: /app/keys
       IdentityServer__NotificationClientSecret: ${NOTIFICATION_CLIENT_SECRET:-notification_dev_client_secret}
+      TokenEncryption__Key: ${TOKEN_ENCRYPTION_KEY:-tdC1Q6eEqdzWSHAJAHDzBH2fUoCZTJe+rPW8rGPTxcpY5on4SmBpnhoigwwN6EwgZ5VedeT3huQTgiUXJbtBSg==}
       # Demo tenants and users (password Demo123!) are created for local evaluation only.
       Database__MigrateOnStartup: "true"
       Database__Seed: "true"
