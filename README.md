@@ -6,6 +6,54 @@
 
 .NET 10, PostgreSQL, RabbitMQ, Duende IdentityServer, YARP, Serilog + Seq. Mimari ayrıntılar için [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Topoloji
+
+```
+                         istemci
+                            │ :8080
+                    ┌───────▼────────┐
+                    │    Gateway     │  YARP, birleşik Scalar, hız sınırı
+                    └───┬────────┬───┘
+         /identity      │        │      /expense
+         /connect       │        │
+                ┌───────▼──┐  ┌──▼────────┐
+                │ Identity │◀─┤  Expense  │  token doğrulama (JWKS)
+                │  :5001   │  │   :5002   │
+                └────┬─────┘  └──┬─────▲──┘
+                     │           │     │ GET /internal/v1/expenses/{id}
+               identity_db   expense_db│ (client_credentials token)
+                             + outbox  │
+                                 │     │
+                    ┌────────────▼──┐  │
+                    │   RabbitMQ    │  │
+                    │ expense.events│  │
+                    └────────┬──────┘  │
+                             │   ┌─────┴────────┐
+                             └──▶│ Notification │  bildirimi loglar
+                                 │    :5003     │
+                                 └──────┬───────┘
+                                 notification_db (inbox)
+
+  Tüm servisler logları Seq'e (:5341) yazar.
+```
+
+| Servis | Görev | Veritabanı |
+|---|---|---|
+| Gateway | Tek giriş noktası, yönlendirme, `/internal` yollarını dışarıya kapatır | yok |
+| Identity | Kiracı, kullanıcı ve rol yönetimi; OAuth2 token (Duende IdentityServer) | `identity_db` |
+| Expense | Harcama talepleri, onay akışı, kur dönüşümü, event yayını (outbox) | `expense_db` |
+| Notification | Event'leri dinler, talep detayını Expense'ten HTTP ile okur, bildirimi loglar | `notification_db` |
+
+Her servisin kendi PostgreSQL veritabanı ve yalnız o veritabanına yetkili kendi kullanıcısı var; veritabanları aynı PostgreSQL konteynerinde durur.
+
+**Mesajlaşma.** Expense, event'leri `/expense` vhost'undaki `expense.events` topic exchange'ine yayınlar. `notification.expense-events` kuyruğu `expense.*` routing key'iyle bu exchange'e bağlıdır; işlenemeyen mesajlar `expense.events.dlx` üzerinden `notification.expense-events.dlq` kuyruğuna düşer.
+
+| Event | Routing key | Kime bildirim |
+|---|---|---|
+| `ExpenseCreated` (talep onaya gönderildi) | `expense.created` | İK |
+| `ExpenseApproved` (son onay verildi) | `expense.approved` | Talep sahibi |
+| `ExpenseRejected` | `expense.rejected` | Talep sahibi |
+
 ## Hızlı başlangıç
 
 Gerekenler: Docker (Compose v2). Başka bir şey kurmanıza gerek yok.
