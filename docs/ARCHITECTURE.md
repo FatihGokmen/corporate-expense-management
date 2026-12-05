@@ -67,6 +67,17 @@ Duende IdentityServer:
 - Notification servisi `client_credentials` ile `expense.internal` scope'lu token alır (`Duende.AccessTokenManagement`, token önbellekli).
 - Expense ve Identity token'ları kendileri doğrular; gateway doğrulama yapmaz.
 
+### Access token şifreleme
+
+Access token önce IdentityServer'ın RSA anahtarıyla imzalanır, sonra şifrelenir (JWE, RFC 7516). İstemci token'ı taşır ama içindeki kullanıcı, kiracı ve rol bilgisini okuyamaz.
+
+- Algoritma: `alg: dir`, `enc: A256CBC-HS512`. Şifreli metin HMAC ile doğrulandığı için üzerinde değişiklik yapılmış token açılmaz.
+- Anahtar: Identity ve Expense'in paylaştığı 512 bitlik anahtar, `TokenEncryption:Key` (compose'da `TOKEN_ENCRYPTION_KEY`). Anahtar yoksa ya da boyu yanlışsa servis açılmaz.
+- Üretim: `EncryptedTokenCreationService`, Duende'nin imzalı token'ını alıp şifreler. Refresh token zaten içi boş bir referans olduğu için şifrelenmez.
+- Doğrulama: Expense'te JwtBearer token'ı açar, ardından imza, issuer, audience ve süreyi her zamanki gibi doğrular. Identity'nin kendi kullanıcı API'sinde `DecryptingTokenValidator` token'ı açıp IdentityServer'ın doğrulayıcısına verir.
+- İmzalı ama şifrelenmemiş token iki tarafta da reddedilir.
+- Notification'ın aldığı `client_credentials` token'ı da şifrelidir; Notification token'ı açmaz, yalnız Expense'e taşır.
+
 ## Onay akışı
 
 ```
